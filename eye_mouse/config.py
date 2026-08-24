@@ -1,0 +1,66 @@
+"""Application configuration, loadable from and savable to a JSON file."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+DEFAULT_CONFIG_PATH = Path.home() / ".eye_mouse" / "config.json"
+
+
+@dataclass
+class CameraConfig:
+    device_index: int = 0
+    width: int = 640
+    height: int = 480
+    fps: int = 30
+
+
+@dataclass
+class SmoothingConfig:
+    # Exponential smoothing factor in (0, 1]; lower = smoother but laggier.
+    alpha: float = 0.35
+
+
+@dataclass
+class GestureConfig:
+    blink_ear_threshold: float = 0.21
+    blink_consecutive_frames: int = 2
+    eyebrow_raise_threshold: float = 0.35
+
+
+@dataclass
+class Config:
+    camera: CameraConfig = field(default_factory=CameraConfig)
+    smoothing: SmoothingConfig = field(default_factory=SmoothingConfig)
+    gestures: GestureConfig = field(default_factory=GestureConfig)
+    calibration_path: str = str(Path.home() / ".eye_mouse" / "calibration.json")
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict) -> Config:
+        return cls(
+            camera=CameraConfig(**data.get("camera", {})),
+            smoothing=SmoothingConfig(**data.get("smoothing", {})),
+            gestures=GestureConfig(**data.get("gestures", {})),
+            calibration_path=data.get(
+                "calibration_path", cls().calibration_path
+            ),
+        )
+
+    @classmethod
+    def load(cls, path: Path | str = DEFAULT_CONFIG_PATH) -> Config:
+        path = Path(path)
+        if not path.exists():
+            return cls()
+        with path.open("r", encoding="utf-8") as f:
+            return cls.from_dict(json.load(f))
+
+    def save(self, path: Path | str = DEFAULT_CONFIG_PATH) -> None:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8") as f:
+            json.dump(self.to_dict(), f, indent=2)

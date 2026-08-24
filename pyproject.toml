@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eye-mouse"
+version = "0.1.0"
+description = "Control the mouse using gaze, facial gestures and head pose."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [{ name = "Eduardo Palos" }]
+dependencies = [
+    "opencv-python>=4.9",
+    "mediapipe>=0.10",
+    "pyautogui>=0.9.54",
+    "numpy>=1.26",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+eye-mouse = "eye_mouse.main:main"
+
+[tool.setuptools.packages.find]
+include = ["eye_mouse*"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+# PYI034 (prefer typing.Self) is skipped: Self needs Python 3.11+,
+# and this project supports 3.10+.
+ignore = ["PYI034"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
