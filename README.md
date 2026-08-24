@@ -8,13 +8,14 @@ a regular webcam.
 - Real-time facial landmark detection via MediaPipe's FaceLandmarker.
 - Webcam capture wrapped behind a small, testable interface.
 - Normalized binocular gaze estimation from iris and eye-corner landmarks.
-- **Planned:** gaze-to-cursor mapping, screen calibration, blink-based
+- 9-point on-screen calibration, fitting a per-user gaze-to-screen mapping.
+- **Planned:** using that mapping to actually move the cursor, blink-based
   clicking, eyebrow-raise gestures, head-pose scrolling, cursor smoothing.
 
-The project currently ships the camera, face-landmark detection, and gaze
-estimation pipeline end to end (`eye-mouse` debug runner below); mapping
-gaze to screen coordinates, calibration, gesture-driven clicks, and
-head-pose scrolling are not implemented yet.
+The project currently ships camera capture, face-landmark detection, gaze
+estimation, and screen calibration end to end; the calibrated mapping is
+not yet wired to move the mouse, and gesture-driven clicks and head-pose
+scrolling are not implemented yet.
 
 ## Demo / Screenshots
 
@@ -28,7 +29,7 @@ eye_mouse/
 ├── vision/         # MediaPipe face landmark detection and gaze estimation
 ├── control/        # Mouse control (pyautogui) and signal smoothing
 ├── gestures/        # Planned: blink/eyebrow gesture detection
-├── calibration/      # Planned: screen calibration workflow
+├── calibration/      # Gaze-to-screen mapping and on-screen calibration workflow
 ├── config.py        # Loadable/savable app configuration
 └── main.py          # Debug entry point
 ```
@@ -70,8 +71,15 @@ selects a specific webcam if you have more than one.
 
 ## Calibration
 
-**Planned.** No calibration workflow exists yet; gaze is not currently mapped
-to screen coordinates.
+```bash
+eye-mouse --calibrate
+```
+
+Shows 9 points across the screen in turn; look at each one as it appears.
+Gaze samples are averaged per point and fit to a per-user affine mapping
+from normalized gaze to screen pixels, saved to
+`~/.eye_mouse/calibration.json`. This mapping is not yet used to move the
+cursor — see Limitations.
 
 ## Gestures
 
@@ -112,19 +120,18 @@ model files are excluded from version control (see `.gitignore`).
 
 ## Limitations
 
-- No gaze-to-cursor mapping or calibration yet — the debug runner only
-  reports normalized gaze coordinates, not screen positions.
+- The calibrated gaze-to-screen mapping is not yet used to move the cursor;
+  `--calibrate` only produces and saves the mapping.
 - Gaze estimation does not compensate for head rotation/translation yet;
   moving your head changes the reading even if your eyes stay fixed on the
-  same point.
+  same point, which also limits calibration accuracy.
 - Single-face tracking only.
 - Not tested on macOS or Linux yet.
 
 ## Roadmap
 
+- Wire calibrated gaze mapping to actual cursor movement
 - Head-pose compensation for gaze estimation
-- Gaze-to-screen coordinate mapping
-- Screen calibration workflow
 - Cursor smoothing tuned for gaze input
 - Blink-based left click
 - Eyebrow-raise right click
