@@ -7,12 +7,14 @@ a regular webcam.
 
 - Real-time facial landmark detection via MediaPipe's FaceLandmarker.
 - Webcam capture wrapped behind a small, testable interface.
+- Normalized binocular gaze estimation from iris and eye-corner landmarks.
 - **Planned:** gaze-to-cursor mapping, screen calibration, blink-based
   clicking, eyebrow-raise gestures, head-pose scrolling, cursor smoothing.
 
-The project currently ships the camera and face-landmark detection pipeline
-end to end (`eye-mouse` debug runner below); gaze estimation, calibration,
-gesture-driven clicks, and head-pose scrolling are not implemented yet.
+The project currently ships the camera, face-landmark detection, and gaze
+estimation pipeline end to end (`eye-mouse` debug runner below); mapping
+gaze to screen coordinates, calibration, gesture-driven clicks, and
+head-pose scrolling are not implemented yet.
 
 ## Demo / Screenshots
 
@@ -23,7 +25,7 @@ Not available yet.
 ```text
 eye_mouse/
 ├── camera/        # Webcam capture (cv2.VideoCapture wrapper)
-├── vision/         # MediaPipe face landmark detection
+├── vision/         # MediaPipe face landmark detection and gaze estimation
 ├── control/        # Mouse control (pyautogui) and signal smoothing
 ├── gestures/        # Planned: blink/eyebrow gesture detection
 ├── calibration/      # Planned: screen calibration workflow
@@ -111,13 +113,17 @@ model files are excluded from version control (see `.gitignore`).
 ## Limitations
 
 - No gaze-to-cursor mapping or calibration yet — the debug runner only
-  reports raw face-landmark positions.
+  reports normalized gaze coordinates, not screen positions.
+- Gaze estimation does not compensate for head rotation/translation yet;
+  moving your head changes the reading even if your eyes stay fixed on the
+  same point.
 - Single-face tracking only.
 - Not tested on macOS or Linux yet.
 
 ## Roadmap
 
-- Gaze estimation from iris landmarks
+- Head-pose compensation for gaze estimation
+- Gaze-to-screen coordinate mapping
 - Screen calibration workflow
 - Cursor smoothing tuned for gaze input
 - Blink-based left click
