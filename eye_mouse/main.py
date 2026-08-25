@@ -19,8 +19,10 @@ from eye_mouse.control.smoothing import ExponentialSmoother
 from eye_mouse.gestures.blink import BlinkDetector
 from eye_mouse.gestures.dispatch import GestureDispatcher, build_action_registry
 from eye_mouse.gestures.eyebrow import EyebrowRaiseDetector
+from eye_mouse.gestures.head_tilt import HeadTiltScrollDetector
 from eye_mouse.vision.face_landmarks import FaceLandmarker
 from eye_mouse.vision.gaze import estimate_gaze
+from eye_mouse.vision.head_pose import estimate_head_pose
 
 # Landmark index for the tip of the nose, used as a simple visual anchor.
 NOSE_TIP_INDEX = 1
@@ -105,11 +107,16 @@ def run_control(camera_index: int, config: Config) -> None:
         threshold=config.gestures.eyebrow_raise_threshold,
         consecutive_frames=config.gestures.eyebrow_consecutive_frames,
     )
+    head_tilt_detector = HeadTiltScrollDetector(
+        pitch_threshold=config.gestures.head_tilt_pitch_threshold
+    )
     dispatcher = GestureDispatcher(config.gestures.bindings, build_action_registry(mouse))
     camera_config = CameraConfig(device_index=camera_index)
     start_time = time.monotonic()
 
-    with WebcamCapture(camera_config) as cam, FaceLandmarker() as landmarker:
+    with WebcamCapture(camera_config) as cam, FaceLandmarker(
+        output_transformation_matrixes=True
+    ) as landmarker:
         print("Gaze control active. "
               "Drag the mouse into a screen corner or press Ctrl+C to stop.")
         while True:
@@ -134,12 +141,18 @@ def run_control(camera_index: int, config: Config) -> None:
 
             blink = blink_detector.update(faces[0].blendshapes)
             eyebrow_raised = eyebrow_detector.update(faces[0].blendshapes)
-            dispatcher.dispatch({
+            events = {
                 "blink_left": blink.left,
                 "blink_right": blink.right,
                 "blink_both": blink.both,
                 "eyebrow_raise": eyebrow_raised,
-            })
+            }
+            if faces[0].transformation_matrix is not None:
+                pose = estimate_head_pose(faces[0].transformation_matrix)
+                tilt = head_tilt_detector.update(pose)
+                events["head_tilt_up"] = tilt.up
+                events["head_tilt_down"] = tilt.down
+            dispatcher.dispatch(events)
 
 
 def main() -> None:

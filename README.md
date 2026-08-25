@@ -12,15 +12,17 @@ a regular webcam.
 - Gaze-controlled cursor movement, using the calibrated mapping with
   exponential smoothing.
 - Head pose (yaw/pitch/roll) estimation from MediaPipe's facial
-  transformation matrix — not yet used by anything (see Limitations).
+  transformation matrix.
 - Configurable gesture-driven clicks: blinking both eyes and raising your
   eyebrows are bound to left/right click by default during gaze control.
-- **Planned:** head-pose scrolling, head-pose gaze compensation.
+- Head-tilt scrolling, built but **opt-in** (not in the default bindings)
+  until its pitch sign convention is validated live — see Limitations.
+- **Planned:** head-pose gaze compensation.
 
 The project currently ships the full pipeline from camera capture through
 calibrated, gaze-controlled cursor movement with configurable gesture
-clicks (blink, eyebrow raise); head-pose scrolling and using head pose to
-compensate gaze are not implemented yet.
+clicks and scrolling; using head pose to compensate gaze estimation itself
+is not implemented yet.
 
 ## Demo / Screenshots
 
@@ -101,7 +103,7 @@ which action each event triggers is a configurable binding
 (`Config.gestures.bindings`, default `{"blink_both": "left_click",
 "eyebrow_raise": "right_click"}`), not fixed in code — different people
 want different physical gestures for the same action. Available actions:
-`left_click`, `right_click`, `none`.
+`left_click`, `right_click`, `scroll_up`, `scroll_down`, `none`.
 
 - Blink: `blink_left` / `blink_right` / `blink_both` events, active during
   `--control`. Detected via MediaPipe's `eyeBlinkLeft`/`eyeBlinkRight`
@@ -112,8 +114,13 @@ want different physical gestures for the same action. Available actions:
   `browInnerUp`/`browOuterUpLeft`/`browOuterUpRight`, debounced over
   `Config.gestures.eyebrow_consecutive_frames` frames the same way as
   blink.
-- **Planned:** head-pose events (e.g. `head_up`), so they can be bound the
-  same way; head pitch scrolling.
+- Head tilt: `head_tilt_up` / `head_tilt_down` events, True every frame
+  head pitch exceeds `Config.gestures.head_tilt_pitch_threshold` (not
+  debounced, so the bound action fires every frame — continuous scrolling
+  while tilted). **Not in the default bindings** — add e.g.
+  `"head_tilt_up": "scroll_up"` to your config yourself once you've
+  confirmed, live, which tilt direction is positive for you (see
+  Limitations).
 
 ## Safety
 
@@ -166,7 +173,7 @@ model files are excluded from version control (see `.gitignore`).
 ## Roadmap
 
 - Head-pose compensation for gaze estimation
-- Head-pose-based scrolling
+- Validate head-tilt scroll direction live and enable it by default
 - Gesture arbitration (avoiding conflicting simultaneous gestures)
 - Multi-monitor support
 - Per-user calibration profiles

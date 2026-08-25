@@ -1,6 +1,23 @@
+from unittest.mock import MagicMock
+
 import pytest
 
-from eye_mouse.gestures.dispatch import GestureDispatcher
+from eye_mouse.gestures.dispatch import GestureDispatcher, build_action_registry
+
+
+def test_action_registry_wires_clicks_and_scroll_to_the_mouse():
+    mouse = MagicMock()
+    actions = build_action_registry(mouse)
+
+    actions["left_click"]()
+    actions["right_click"]()
+    actions["scroll_up"]()
+    actions["scroll_down"]()
+
+    mouse.left_click.assert_called_once()
+    mouse.right_click.assert_called_once()
+    assert mouse.scroll.call_args_list[0].args[0] > 0
+    assert mouse.scroll.call_args_list[1].args[0] < 0
 
 
 def test_rejects_unknown_action_names():

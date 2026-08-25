@@ -1,7 +1,7 @@
 """Fires user-configured actions for named gesture events.
 
-Gesture detectors (blink, and later eyebrow/head-pose) report named boolean
-events (e.g. "blink_both", "head_up") rather than calling a mouse action
+Gesture detectors (blink, eyebrow, head-tilt) report named boolean events
+(e.g. "blink_both", "head_tilt_up") rather than calling a mouse action
 directly. Which action each event triggers is decided by
 ``Config.gestures.bindings``, so different users can map different physical
 gestures to the same action (e.g. blink vs. a head nod for a left click)
@@ -18,11 +18,18 @@ Action = Callable[[], None]
 
 NO_ACTION = "none"
 
+# Scroll units passed to pyautogui per triggering frame; arbitrary but small
+# so continuous scrolling (the event fires every frame while held) doesn't
+# fly past content.
+SCROLL_STEP = 3
+
 
 def build_action_registry(mouse: MouseController) -> dict[str, Action]:
     return {
         "left_click": mouse.left_click,
         "right_click": mouse.right_click,
+        "scroll_up": lambda: mouse.scroll(SCROLL_STEP),
+        "scroll_down": lambda: mouse.scroll(-SCROLL_STEP),
     }
 
 

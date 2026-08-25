@@ -30,6 +30,11 @@ class GestureConfig:
     blink_consecutive_frames: int = 2
     eyebrow_raise_threshold: float = 0.35
     eyebrow_consecutive_frames: int = 3
+    # Head pitch (degrees) past which head_tilt_up/down events fire. Head
+    # pose's pitch sign convention is not yet validated against a live
+    # face, so head_tilt_* isn't in the default bindings below — add it
+    # yourself once you've confirmed which direction is positive for you.
+    head_tilt_pitch_threshold: float = 15.0
     # Maps a gesture event name (e.g. "blink_both") to an action name
     # (e.g. "left_click"); see eye_mouse.gestures.dispatch. Different users
     # want different physical gestures for the same action, so this is
