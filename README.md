@@ -8,7 +8,8 @@ a regular webcam.
 - Real-time facial landmark detection via MediaPipe's FaceLandmarker.
 - Webcam capture wrapped behind a small, testable interface.
 - Normalized binocular gaze estimation from iris and eye-corner landmarks.
-- 9-point on-screen calibration, fitting a per-user gaze-to-screen mapping.
+- 9-point on-screen calibration, fitting a per-user gaze-to-screen mapping,
+  saved under named profiles so multiple people can share one machine.
 - Gaze-controlled cursor movement, using the calibrated mapping with
   exponential smoothing.
 - Head pose (yaw/pitch/roll) estimation from MediaPipe's facial
@@ -85,16 +86,25 @@ eye-mouse --calibrate
 Shows 9 points across the screen in turn; look at each one as it appears.
 Gaze samples are averaged per point and fit to a per-user affine mapping
 from normalized gaze to screen pixels, saved to
-`~/.eye_mouse/calibration.json`.
+`~/.eye_mouse/calibrations/default.json`.
 
-Then control the cursor with your gaze:
+If multiple people share this machine, give each person their own
+calibration profile:
+
+```bash
+eye-mouse --calibrate --profile alice
+```
+
+Then control the cursor with your gaze (add `--profile alice` to use that
+profile instead of the default one):
 
 ```bash
 eye-mouse --control
 ```
 
-Requires a calibration to already exist. See Safety below before running
-this. While it's running, blinking both eyes left-clicks.
+Requires a calibration to already exist for the profile in use. See Safety
+below before running this. While it's running, blinking both eyes
+left-clicks (see Gestures).
 
 ## Gestures
 
@@ -176,7 +186,6 @@ model files are excluded from version control (see `.gitignore`).
 - Validate head-tilt scroll direction live and enable it by default
 - Gesture arbitration (avoiding conflicting simultaneous gestures)
 - Multi-monitor support
-- Per-user calibration profiles
 
 ## Contributing
 

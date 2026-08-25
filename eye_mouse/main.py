@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import time
-from pathlib import Path
 
 import cv2
 import pyautogui
@@ -12,7 +11,7 @@ import pyautogui
 from eye_mouse.calibration.calibrate import CalibrationError, GazeCalibrator
 from eye_mouse.calibration.workflow import run_calibration
 from eye_mouse.camera.capture import CameraError, WebcamCapture
-from eye_mouse.config import CameraConfig, Config
+from eye_mouse.config import DEFAULT_PROFILE, CameraConfig, Config
 from eye_mouse.control.gaze_control import GazeCursorMapper
 from eye_mouse.control.mouse_controller import MouseController
 from eye_mouse.control.smoothing import ExponentialSmoother
@@ -63,7 +62,7 @@ def run(camera_index: int, show: bool) -> None:
         cv2.destroyAllWindows()
 
 
-def run_calibrate(camera_index: int, config: Config) -> None:
+def run_calibrate(camera_index: int, config: Config, profile: str = DEFAULT_PROFILE) -> None:
     camera_config = CameraConfig(device_index=camera_index)
     start_time = time.monotonic()
 
@@ -78,19 +77,22 @@ def run_calibrate(camera_index: int, config: Config) -> None:
             faces = landmarker.detect(frame, timestamp_ms)
             return estimate_gaze(faces[0].landmarks) if faces else None
 
-        print("Look at each green dot as it appears. Press Ctrl+C to abort.")
+        print(f"Calibrating profile '{profile}'. "
+              "Look at each green dot as it appears. Press Ctrl+C to abort.")
         calibrator = run_calibration(sample_gaze, pyautogui.size())
 
-    calibrator.save(config.calibration_path)
-    print(f"Calibration saved to {config.calibration_path} "
+    calibration_path = config.calibration_path(profile)
+    calibrator.save(calibration_path)
+    print(f"Calibration saved to {calibration_path} "
           f"({calibrator.num_samples} points captured)")
 
 
-def run_control(camera_index: int, config: Config) -> None:
-    calibration_path = Path(config.calibration_path)
+def run_control(camera_index: int, config: Config, profile: str = DEFAULT_PROFILE) -> None:
+    calibration_path = config.calibration_path(profile)
     if not calibration_path.exists():
         raise SystemExit(
-            f"No calibration found at {calibration_path}. Run `eye-mouse --calibrate` first."
+            f"No calibration found for profile '{profile}' at {calibration_path}. "
+            f"Run `eye-mouse --calibrate --profile {profile}` first."
         )
     calibrator = GazeCalibrator.load(calibration_path)
     try:
@@ -165,14 +167,19 @@ def main() -> None:
     parser.add_argument(
         "--control", action="store_true", help="move the cursor using calibrated gaze"
     )
+    parser.add_argument(
+        "--profile",
+        default=DEFAULT_PROFILE,
+        help="calibration profile name, for multiple people sharing a machine",
+    )
     args = parser.parse_args()
 
     config = Config.load()
     try:
         if args.calibrate:
-            run_calibrate(args.camera_index, config)
+            run_calibrate(args.camera_index, config, args.profile)
         elif args.control:
-            run_control(args.camera_index, config)
+            run_control(args.camera_index, config, args.profile)
         else:
             run(args.camera_index, args.show)
     except KeyboardInterrupt:

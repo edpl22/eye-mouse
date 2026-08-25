@@ -44,12 +44,23 @@ class GestureConfig:
     )
 
 
+DEFAULT_PROFILE = "default"
+
+
 @dataclass
 class Config:
     camera: CameraConfig = field(default_factory=CameraConfig)
     smoothing: SmoothingConfig = field(default_factory=SmoothingConfig)
     gestures: GestureConfig = field(default_factory=GestureConfig)
-    calibration_path: str = str(Path.home() / ".eye_mouse" / "calibration.json")
+    # Directory holding one saved GazeCalibrator JSON file per profile, so
+    # multiple people sharing a machine can each keep their own calibration
+    # (eye geometry varies enough per person that one calibration doesn't
+    # generalize) instead of overwriting a single shared file.
+    calibration_dir: str = str(Path.home() / ".eye_mouse" / "calibrations")
+
+    def calibration_path(self, profile: str = DEFAULT_PROFILE) -> Path:
+        """Path to a named profile's saved calibration file."""
+        return Path(self.calibration_dir) / f"{profile}.json"
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -60,9 +71,7 @@ class Config:
             camera=CameraConfig(**data.get("camera", {})),
             smoothing=SmoothingConfig(**data.get("smoothing", {})),
             gestures=GestureConfig(**data.get("gestures", {})),
-            calibration_path=data.get(
-                "calibration_path", cls().calibration_path
-            ),
+            calibration_dir=data.get("calibration_dir", cls().calibration_dir),
         )
 
     @classmethod
