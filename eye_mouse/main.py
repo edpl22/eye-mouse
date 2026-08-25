@@ -8,7 +8,11 @@ import time
 import cv2
 import pyautogui
 
-from eye_mouse.calibration.calibrate import CalibrationError, GazeCalibrator
+from eye_mouse.calibration.calibrate import (
+    CalibrationError,
+    GazeCalibrator,
+    list_calibrated_profiles,
+)
 from eye_mouse.calibration.workflow import GazeReading, run_calibration
 from eye_mouse.camera.capture import CameraError, WebcamCapture
 from eye_mouse.config import DEFAULT_PROFILE, CameraConfig, Config
@@ -200,6 +204,11 @@ def main(argv: list[str] | None = None) -> None:
         help="calibration profile name, for multiple people sharing a machine",
     )
     parser.add_argument(
+        "--list-profiles",
+        action="store_true",
+        help="list profiles with a saved calibration, then exit",
+    )
+    parser.add_argument(
         "--smoothing-alpha",
         type=float,
         default=None,
@@ -217,6 +226,16 @@ def main(argv: list[str] | None = None) -> None:
     config = Config.load()
     if args.smoothing_alpha is not None:
         config.smoothing.alpha = args.smoothing_alpha
+
+    if args.list_profiles:
+        profiles = list_calibrated_profiles(config.calibration_dir)
+        if profiles:
+            print("Calibrated profiles:")
+            for name in profiles:
+                print(f"  {name}")
+        else:
+            print(f"No calibrated profiles found in {config.calibration_dir}")
+        return
 
     try:
         if args.calibrate:

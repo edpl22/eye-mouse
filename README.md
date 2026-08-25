@@ -102,6 +102,12 @@ calibration profile:
 eye-mouse --calibrate --profile alice
 ```
 
+See who's already calibrated on this machine:
+
+```bash
+eye-mouse --list-profiles
+```
+
 Then control the cursor with your gaze (add `--profile alice` to use that
 profile instead of the default one):
 

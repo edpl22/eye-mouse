@@ -109,3 +109,11 @@ class GazeCalibrator:
     def load(cls, path: Path | str) -> GazeCalibrator:
         with Path(path).open("r", encoding="utf-8") as f:
             return cls.from_dict(json.load(f))
+
+
+def list_calibrated_profiles(calibration_dir: Path | str) -> list[str]:
+    """Names of profiles with a saved calibration file in ``calibration_dir``."""
+    directory = Path(calibration_dir)
+    if not directory.exists():
+        return []
+    return sorted(p.stem for p in directory.glob("*.json"))

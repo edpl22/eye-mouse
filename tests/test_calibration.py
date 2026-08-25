@@ -1,6 +1,10 @@
 import pytest
 
-from eye_mouse.calibration.calibrate import CalibrationError, GazeCalibrator
+from eye_mouse.calibration.calibrate import (
+    CalibrationError,
+    GazeCalibrator,
+    list_calibrated_profiles,
+)
 from eye_mouse.vision.gaze import GazePoint
 from eye_mouse.vision.head_pose import HeadPose
 
@@ -73,3 +77,19 @@ def test_save_and_load_round_trip(tmp_path):
     screen_x, screen_y = loaded.predict(GazePoint(0.4, 0.6), NEUTRAL)
     assert screen_x == pytest.approx(0.4 * 1920, abs=1e-6)
     assert screen_y == pytest.approx(0.6 * 1080, abs=1e-6)
+
+
+def test_list_calibrated_profiles_returns_empty_for_missing_dir(tmp_path):
+    assert list_calibrated_profiles(tmp_path / "does_not_exist") == []
+
+
+def test_list_calibrated_profiles_returns_empty_for_empty_dir(tmp_path):
+    assert list_calibrated_profiles(tmp_path) == []
+
+
+def test_list_calibrated_profiles_lists_saved_calibrations_sorted(tmp_path):
+    _calibrator_fit_to_known_scale().save(tmp_path / "bob.json")
+    _calibrator_fit_to_known_scale().save(tmp_path / "alice.json")
+    (tmp_path / "notes.txt").write_text("not a calibration file")
+
+    assert list_calibrated_profiles(tmp_path) == ["alice", "bob"]
