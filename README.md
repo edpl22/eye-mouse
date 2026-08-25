@@ -13,13 +13,14 @@ a regular webcam.
   exponential smoothing.
 - Head pose (yaw/pitch/roll) estimation from MediaPipe's facial
   transformation matrix — not yet used by anything (see Limitations).
-- **Planned:** blink-based clicking, eyebrow-raise gestures, head-pose
-  scrolling, head-pose gaze compensation.
+- Blink-to-click: blinking both eyes left-clicks during gaze control.
+- **Planned:** eyebrow-raise right click, head-pose scrolling, head-pose
+  gaze compensation.
 
 The project currently ships the full pipeline from camera capture through
-calibrated, gaze-controlled cursor movement; gesture-driven clicks,
-head-pose scrolling, and using head pose to compensate gaze are not
-implemented yet.
+calibrated, gaze-controlled cursor movement with blink-to-click;
+eyebrow-raise clicks, head-pose scrolling, and using head pose to
+compensate gaze are not implemented yet.
 
 ## Demo / Screenshots
 
@@ -32,7 +33,7 @@ eye_mouse/
 ├── camera/        # Webcam capture (cv2.VideoCapture wrapper)
 ├── vision/         # Face landmark detection, gaze, and head pose estimation
 ├── control/        # Mouse control (pyautogui) and signal smoothing
-├── gestures/        # Planned: blink/eyebrow gesture detection
+├── gestures/        # Blink detection (blendshape-based); eyebrow detection planned
 ├── calibration/      # Gaze-to-screen mapping and on-screen calibration workflow
 ├── config.py        # Loadable/savable app configuration
 └── main.py          # Debug entry point
@@ -91,15 +92,23 @@ eye-mouse --control
 ```
 
 Requires a calibration to already exist. See Safety below before running
-this.
+this. While it's running, blinking both eyes left-clicks.
 
 ## Gestures
 
-**Planned.** No gestures are wired to mouse actions yet. The intended set:
+Gesture detectors report named events (e.g. `blink_both`, `blink_left`);
+which action each event triggers is a configurable binding
+(`Config.gestures.bindings`, default `{"blink_both": "left_click"}`), not
+fixed in code — different people want different physical gestures for the
+same action. Available actions: `left_click`, `right_click`, `none`.
 
-- Blink: left click
-- Eyebrow raise: right click
-- Head pitch: scroll
+- Blink: `blink_left` / `blink_right` / `blink_both` events, active during
+  `--control`. Detected via MediaPipe's `eyeBlinkLeft`/`eyeBlinkRight`
+  blendshape scores, debounced over
+  `Config.gestures.blink_consecutive_frames` frames so a single noisy frame
+  doesn't fire a click; each event triggers once per closed-eye streak.
+- **Planned:** eyebrow raise and head-pose events (e.g. `head_up`), so they
+  can be bound the same way; head pitch scrolling.
 
 ## Safety
 
@@ -110,9 +119,11 @@ stop gaze control immediately. `Ctrl+C` also stops it.
 
 ## Configuration
 
-`eye_mouse.config.Config` holds camera, smoothing, and gesture-threshold
-settings and can be saved to / loaded from a JSON file (defaults to
-`~/.eye_mouse/config.json`). It is not yet wired into the CLI.
+`eye_mouse.config.Config` holds camera, smoothing, and gesture settings —
+including `gestures.bindings`, the gesture-to-action map described in
+Gestures. The CLI loads it from `~/.eye_mouse/config.json` on every run (or
+uses defaults if that file doesn't exist yet), so editing that file is how
+you customize gesture bindings, thresholds, or smoothing.
 
 ## Tests
 
@@ -140,13 +151,15 @@ model files are excluded from version control (see `.gitignore`).
   positive yaw is a left or right turn) haven't been validated live.
 - Cursor smoothing uses a fixed default (`Config.smoothing.alpha`); it is
   not yet tuned or exposed as a CLI option.
+- Blink detection's default threshold (`Config.gestures`) is untuned
+  against a live face — the logic is unit-tested, but the actual
+  eyeBlinkLeft/Right score behavior for a real blink hasn't been observed.
 - Single-face tracking only.
 - Not tested on macOS or Linux yet.
 
 ## Roadmap
 
 - Head-pose compensation for gaze estimation
-- Blink-based left click
 - Eyebrow-raise right click
 - Head-pose-based scrolling
 - Gesture arbitration (avoiding conflicting simultaneous gestures)

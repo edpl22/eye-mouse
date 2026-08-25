@@ -1,0 +1,46 @@
+"""Fires user-configured actions for named gesture events.
+
+Gesture detectors (blink, and later eyebrow/head-pose) report named boolean
+events (e.g. "blink_both", "head_up") rather than calling a mouse action
+directly. Which action each event triggers is decided by
+``Config.gestures.bindings``, so different users can map different physical
+gestures to the same action (e.g. blink vs. a head nod for a left click)
+without changing the control loop.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+from eye_mouse.control.mouse_controller import MouseController
+
+Action = Callable[[], None]
+
+NO_ACTION = "none"
+
+
+def build_action_registry(mouse: MouseController) -> dict[str, Action]:
+    return {
+        "left_click": mouse.left_click,
+        "right_click": mouse.right_click,
+    }
+
+
+class GestureDispatcher:
+    """Fires the bound action for each gesture event that's True this frame."""
+
+    def __init__(self, bindings: dict[str, str], actions: dict[str, Action]):
+        unknown = {name for name in bindings.values() if name != NO_ACTION} - actions.keys()
+        if unknown:
+            raise ValueError(f"Unknown action(s) in gesture bindings: {sorted(unknown)}")
+        self._bindings = bindings
+        self._actions = actions
+
+    def dispatch(self, events: dict[str, bool]) -> list[str]:
+        """Fire the bound action for each true event; returns actions fired."""
+        fired = []
+        for gesture_name, action_name in self._bindings.items():
+            if action_name != NO_ACTION and events.get(gesture_name):
+                self._actions[action_name]()
+                fired.append(action_name)
+        return fired

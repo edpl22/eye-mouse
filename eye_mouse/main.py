@@ -16,6 +16,8 @@ from eye_mouse.config import CameraConfig, Config
 from eye_mouse.control.gaze_control import GazeCursorMapper
 from eye_mouse.control.mouse_controller import MouseController
 from eye_mouse.control.smoothing import ExponentialSmoother
+from eye_mouse.gestures.blink import BlinkDetector
+from eye_mouse.gestures.dispatch import GestureDispatcher, build_action_registry
 from eye_mouse.vision.face_landmarks import FaceLandmarker
 from eye_mouse.vision.gaze import estimate_gaze
 
@@ -94,11 +96,17 @@ def run_control(camera_index: int, config: Config) -> None:
         raise SystemExit(f"{exc} Run `eye-mouse --calibrate` again.") from exc
 
     mouse = MouseController()
+    blink_detector = BlinkDetector(
+        threshold=config.gestures.blink_score_threshold,
+        consecutive_frames=config.gestures.blink_consecutive_frames,
+    )
+    dispatcher = GestureDispatcher(config.gestures.bindings, build_action_registry(mouse))
     camera_config = CameraConfig(device_index=camera_index)
     start_time = time.monotonic()
 
     with WebcamCapture(camera_config) as cam, FaceLandmarker() as landmarker:
-        print("Gaze control active. Drag the mouse into a screen corner or press Ctrl+C to stop.")
+        print("Gaze control active. "
+              "Drag the mouse into a screen corner or press Ctrl+C to stop.")
         while True:
             try:
                 frame = cam.read()
@@ -119,6 +127,11 @@ def run_control(camera_index: int, config: Config) -> None:
                 print("Fail-safe triggered; stopping.")
                 break
 
+            blink = blink_detector.update(faces[0].blendshapes)
+            dispatcher.dispatch(
+                {"blink_left": blink.left, "blink_right": blink.right, "blink_both": blink.both}
+            )
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Eye Mouse")
@@ -132,11 +145,12 @@ def main() -> None:
     )
     args = parser.parse_args()
 
+    config = Config.load()
     try:
         if args.calibrate:
-            run_calibrate(args.camera_index, Config())
+            run_calibrate(args.camera_index, config)
         elif args.control:
-            run_control(args.camera_index, Config())
+            run_control(args.camera_index, config)
         else:
             run(args.camera_index, args.show)
     except KeyboardInterrupt:

@@ -25,9 +25,15 @@ class SmoothingConfig:
 
 @dataclass
 class GestureConfig:
-    blink_ear_threshold: float = 0.21
+    # MediaPipe eyeBlinkLeft/Right blendshape score; higher means more closed.
+    blink_score_threshold: float = 0.5
     blink_consecutive_frames: int = 2
     eyebrow_raise_threshold: float = 0.35
+    # Maps a gesture event name (e.g. "blink_both") to an action name
+    # (e.g. "left_click"); see eye_mouse.gestures.dispatch. Different users
+    # want different physical gestures for the same action, so this is
+    # user-editable rather than fixed in code.
+    bindings: dict[str, str] = field(default_factory=lambda: {"blink_both": "left_click"})
 
 
 @dataclass
