@@ -18,4 +18,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev]"
       - run: ruff check .
-      - run: pytest
+      # pyautogui (via mouseinfo) connects to a display at import time, which
+      # crashes on this headless runner without a virtual one.
+      - run: sudo apt-get update && sudo apt-get install -y xvfb
+      - run: xvfb-run -a pytest
