@@ -111,7 +111,9 @@ eye-mouse --control
 
 Requires a calibration to already exist for the profile in use. See Safety
 below before running this. While it's running, blinking both eyes
-left-clicks (see Gestures).
+left-clicks (see Gestures). Add `--smoothing-alpha 0.2` (any value in
+`(0, 1]`; lower = smoother but laggier) to override
+`Config.smoothing.alpha` for that run without editing your config file.
 
 ## Gestures
 
@@ -193,8 +195,9 @@ model files are excluded from version control (see `.gitignore`).
   haven't been validated live, though the compensation regression doesn't
   actually depend on knowing that — it fits whatever relationship the
   calibration data shows, sign included.
-- Cursor smoothing uses a fixed default (`Config.smoothing.alpha`); it is
-  not yet tuned or exposed as a CLI option.
+- Cursor smoothing's default (`Config.smoothing.alpha` = 0.35) is untuned
+  against live gaze control; override it per-run with `--smoothing-alpha`
+  (see Usage) to find what feels right.
 - Blink/eyebrow-raise thresholds and the click cooldown (`Config.gestures`)
   are untuned against a live face — the logic is unit-tested, but the
   actual blendshape score behavior for a real blink or brow raise, and

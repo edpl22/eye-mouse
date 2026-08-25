@@ -173,6 +173,11 @@ def run_control(camera_index: int, config: Config, profile: str = DEFAULT_PROFIL
             })
 
 
+def validate_smoothing_alpha(value: float) -> None:
+    if not (0.0 < value <= 1.0):
+        raise ValueError(f"--smoothing-alpha must be in (0, 1], got {value}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Eye Mouse")
     parser.add_argument("--camera-index", type=int, default=0)
@@ -188,9 +193,25 @@ def main() -> None:
         default=DEFAULT_PROFILE,
         help="calibration profile name, for multiple people sharing a machine",
     )
+    parser.add_argument(
+        "--smoothing-alpha",
+        type=float,
+        default=None,
+        help="override cursor smoothing, (0, 1]; lower = smoother but laggier "
+        "(default: value from config)",
+    )
     args = parser.parse_args()
 
+    if args.smoothing_alpha is not None:
+        try:
+            validate_smoothing_alpha(args.smoothing_alpha)
+        except ValueError as exc:
+            parser.error(str(exc))
+
     config = Config.load()
+    if args.smoothing_alpha is not None:
+        config.smoothing.alpha = args.smoothing_alpha
+
     try:
         if args.calibrate:
             run_calibrate(args.camera_index, config, args.profile)
