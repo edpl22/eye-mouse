@@ -119,6 +119,12 @@ which action each event triggers is a configurable binding
 want different physical gestures for the same action. Available actions:
 `left_click`, `right_click`, `scroll_up`, `scroll_down`, `none`.
 
+At most one action fires per frame (gesture arbitration): if two bound
+events are true at once — a blink and an eyebrow raise triggering the
+same frame is common, since those facial movements are correlated, not
+independent — only the first one listed in `bindings` fires. Order your
+bindings dict with whichever gesture should win ties listed first.
+
 - Blink: `blink_left` / `blink_right` / `blink_both` events, active during
   `--control`. Detected via MediaPipe's `eyeBlinkLeft`/`eyeBlinkRight`
   blendshape scores, debounced over
@@ -190,7 +196,9 @@ model files are excluded from version control (see `.gitignore`).
 
 - Validate head-pose compensation and head-tilt scroll direction live,
   and enable head-tilt scrolling by default once confirmed
-- Gesture arbitration (avoiding conflicting simultaneous gestures)
+- Cross-frame arbitration cooldown (same-frame arbitration exists; a
+  blink and eyebrow raise that land on consecutive-but-different frames
+  can still both fire)
 - Multi-monitor support
 
 ## Contributing

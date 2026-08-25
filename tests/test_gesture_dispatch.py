@@ -33,7 +33,7 @@ def test_fires_bound_action_for_true_event():
     fired = dispatcher.dispatch({"blink_both": True})
 
     assert calls == ["left_click"]
-    assert fired == ["left_click"]
+    assert fired == "left_click"
 
 
 def test_does_not_fire_for_false_or_missing_event():
@@ -41,9 +41,8 @@ def test_does_not_fire_for_false_or_missing_event():
     actions = {"left_click": lambda: calls.append("left_click")}
     dispatcher = GestureDispatcher({"blink_both": "left_click"}, actions)
 
-    dispatcher.dispatch({"blink_both": False})
-    dispatcher.dispatch({})
-
+    assert dispatcher.dispatch({"blink_both": False}) is None
+    assert dispatcher.dispatch({}) is None
     assert calls == []
 
 
@@ -53,7 +52,7 @@ def test_none_binding_never_fires():
 
     fired = dispatcher.dispatch({"blink_both": True})
 
-    assert fired == []
+    assert fired is None
 
 
 def test_different_gestures_can_map_to_the_same_action():
@@ -68,7 +67,7 @@ def test_different_gestures_can_map_to_the_same_action():
     assert calls == ["left_click"]
 
 
-def test_multiple_bindings_can_fire_in_one_dispatch():
+def test_only_the_first_true_binding_fires_arbitration():
     calls = []
     actions = {
         "left_click": lambda: calls.append("left_click"),
@@ -80,5 +79,38 @@ def test_multiple_bindings_can_fire_in_one_dispatch():
 
     fired = dispatcher.dispatch({"blink_both": True, "eyebrow_raise": True})
 
-    assert set(fired) == {"left_click", "right_click"}
-    assert set(calls) == {"left_click", "right_click"}
+    assert fired == "left_click"
+    assert calls == ["left_click"]
+
+
+def test_binding_order_decides_arbitration_priority():
+    calls = []
+    actions = {
+        "left_click": lambda: calls.append("left_click"),
+        "right_click": lambda: calls.append("right_click"),
+    }
+    # eyebrow_raise listed first this time, so it should win the tie instead.
+    dispatcher = GestureDispatcher(
+        {"eyebrow_raise": "right_click", "blink_both": "left_click"}, actions
+    )
+
+    fired = dispatcher.dispatch({"blink_both": True, "eyebrow_raise": True})
+
+    assert fired == "right_click"
+    assert calls == ["right_click"]
+
+
+def test_lower_priority_event_still_fires_alone():
+    calls = []
+    actions = {
+        "left_click": lambda: calls.append("left_click"),
+        "right_click": lambda: calls.append("right_click"),
+    }
+    dispatcher = GestureDispatcher(
+        {"blink_both": "left_click", "eyebrow_raise": "right_click"}, actions
+    )
+
+    fired = dispatcher.dispatch({"eyebrow_raise": True})
+
+    assert fired == "right_click"
+    assert calls == ["right_click"]

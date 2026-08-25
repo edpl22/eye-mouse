@@ -34,7 +34,16 @@ def build_action_registry(mouse: MouseController) -> dict[str, Action]:
 
 
 class GestureDispatcher:
-    """Fires the bound action for each gesture event that's True this frame."""
+    """Fires at most one bound action per dispatch() call — gesture arbitration.
+
+    If more than one bound event is true in the same call (e.g. a blink and
+    an eyebrow raise triggering the same frame — anatomically correlated
+    facial movements, not independent signals), only the first one in
+    ``bindings`` iteration order fires; the rest are skipped for that call.
+    This avoids firing conflicting actions (e.g. left_click and right_click)
+    from what was really one physical event. Put whichever gesture should
+    win ties first in ``Config.gestures.bindings``.
+    """
 
     def __init__(self, bindings: dict[str, str], actions: dict[str, Action]):
         unknown = {name for name in bindings.values() if name != NO_ACTION} - actions.keys()
@@ -43,11 +52,10 @@ class GestureDispatcher:
         self._bindings = bindings
         self._actions = actions
 
-    def dispatch(self, events: dict[str, bool]) -> list[str]:
-        """Fire the bound action for each true event; returns actions fired."""
-        fired = []
+    def dispatch(self, events: dict[str, bool]) -> str | None:
+        """Fire the highest-priority true event's action; return its name, or None."""
         for gesture_name, action_name in self._bindings.items():
             if action_name != NO_ACTION and events.get(gesture_name):
                 self._actions[action_name]()
-                fired.append(action_name)
-        return fired
+                return action_name
+        return None
