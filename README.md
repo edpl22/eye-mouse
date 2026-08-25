@@ -8,7 +8,8 @@ a regular webcam.
 - Real-time facial landmark detection via MediaPipe's FaceLandmarker.
 - Webcam capture wrapped behind a small, testable interface.
 - Normalized binocular gaze estimation from iris and eye-corner landmarks.
-- 9-point on-screen calibration, fitting a per-user gaze-to-screen mapping,
+- 9-point on-screen calibration, fitting a per-user gaze-to-screen mapping
+  that also learns to compensate for head movement (see Calibration),
   saved under named profiles so multiple people can share one machine.
 - Gaze-controlled cursor movement, using the calibrated mapping with
   exponential smoothing.
@@ -18,12 +19,10 @@ a regular webcam.
   eyebrows are bound to left/right click by default during gaze control.
 - Head-tilt scrolling, built but **opt-in** (not in the default bindings)
   until its pitch sign convention is validated live — see Limitations.
-- **Planned:** head-pose gaze compensation.
 
 The project currently ships the full pipeline from camera capture through
-calibrated, gaze-controlled cursor movement with configurable gesture
-clicks and scrolling; using head pose to compensate gaze estimation itself
-is not implemented yet.
+calibrated, head-pose-compensated, gaze-controlled cursor movement with
+configurable gesture clicks and scrolling.
 
 ## Demo / Screenshots
 
@@ -84,9 +83,14 @@ eye-mouse --calibrate
 ```
 
 Shows 9 points across the screen in turn; look at each one as it appears.
-Gaze samples are averaged per point and fit to a per-user affine mapping
-from normalized gaze to screen pixels, saved to
-`~/.eye_mouse/calibrations/default.json`.
+Gaze and head pose (yaw/pitch) are sampled together and averaged per
+point, then fit to a per-user affine mapping from gaze + head pose to
+screen pixels, saved to `~/.eye_mouse/calibrations/default.json`. Including
+head pose lets the fit compensate for whatever gaze-shift your head
+movement causes — but only for movement it actually sees: small, natural
+head movement while you look at each dot gives it something to learn
+from; holding your head rigidly still calibrates gaze only, same as
+before.
 
 If multiple people share this machine, give each person their own
 calibration profile:
@@ -165,12 +169,14 @@ model files are excluded from version control (see `.gitignore`).
 
 ## Limitations
 
-- Gaze estimation does not compensate for head rotation/translation yet;
-  moving your head changes the reading even if your eyes stay fixed on the
-  same point, which limits both calibration and control accuracy. Head
-  pose estimation exists (`eye_mouse.vision.head_pose`) but isn't wired
-  into gaze compensation yet, and its axis sign conventions (e.g. whether
-  positive yaw is a left or right turn) haven't been validated live.
+- Head-pose gaze compensation is only as good as the head-pose variation
+  present during calibration (see Calibration) — it's not been validated
+  live end-to-end, and a calibration done with a rigidly still head won't
+  compensate for movement during control. Head pose's own axis sign
+  conventions (e.g. whether positive yaw is a left or right turn) also
+  haven't been validated live, though the compensation regression doesn't
+  actually depend on knowing that — it fits whatever relationship the
+  calibration data shows, sign included.
 - Cursor smoothing uses a fixed default (`Config.smoothing.alpha`); it is
   not yet tuned or exposed as a CLI option.
 - Blink and eyebrow-raise default thresholds (`Config.gestures`) are
@@ -182,8 +188,8 @@ model files are excluded from version control (see `.gitignore`).
 
 ## Roadmap
 
-- Head-pose compensation for gaze estimation
-- Validate head-tilt scroll direction live and enable it by default
+- Validate head-pose compensation and head-tilt scroll direction live,
+  and enable head-tilt scrolling by default once confirmed
 - Gesture arbitration (avoiding conflicting simultaneous gestures)
 - Multi-monitor support
 

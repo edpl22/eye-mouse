@@ -1,9 +1,16 @@
-"""Maps normalized gaze coordinates to screen pixel coordinates.
+"""Maps normalized gaze coordinates and head pose to screen pixel coordinates.
 
-Fits a simple affine transform (least squares) from a handful of
-(gaze, screen-point) samples gathered by asking the user to look at known
-screen locations. This absorbs most of the per-user, per-session bias from
-head position and eye geometry without needing full head-pose tracking.
+Fits an affine transform (least squares) from gaze plus head yaw/pitch to
+a screen point, from samples gathered by asking the user to look at known
+screen locations. Including head yaw/pitch as regression inputs lets the
+fit absorb whatever gaze-shifting effect head movement has for this
+specific user and camera setup, without hand-tuning a compensation
+formula or needing to know which direction is "positive" yaw/pitch.
+
+This only works if calibration samples actually vary in head pose — if the
+user holds their head still while calibrating, the yaw/pitch coefficients
+are underdetermined (least squares picks the minimum-norm, near-zero
+solution) and little compensation is learned.
 """
 
 from __future__ import annotations
@@ -15,19 +22,22 @@ from pathlib import Path
 import numpy as np
 
 from eye_mouse.vision.gaze import GazePoint
+from eye_mouse.vision.head_pose import HeadPose
 
 
 class CalibrationError(RuntimeError):
     """Raised when calibration is used or fit in an invalid state."""
 
 
-MIN_SAMPLES = 3
+MIN_SAMPLES = 5
 
 
 @dataclass
 class CalibrationSample:
     gaze_x: float
     gaze_y: float
+    head_yaw: float
+    head_pitch: float
     screen_x: float
     screen_y: float
 
@@ -35,7 +45,7 @@ class CalibrationSample:
 class GazeCalibrator:
     def __init__(self):
         self._samples: list[CalibrationSample] = []
-        self._transform: np.ndarray | None = None  # shape (2, 3)
+        self._transform: np.ndarray | None = None  # shape (2, 5)
 
     @property
     def num_samples(self) -> int:
@@ -45,9 +55,13 @@ class GazeCalibrator:
     def is_fitted(self) -> bool:
         return self._transform is not None
 
-    def add_sample(self, gaze: GazePoint, screen_point: tuple[float, float]) -> None:
+    def add_sample(
+        self, gaze: GazePoint, head_pose: HeadPose, screen_point: tuple[float, float]
+    ) -> None:
         screen_x, screen_y = screen_point
-        self._samples.append(CalibrationSample(gaze.x, gaze.y, screen_x, screen_y))
+        self._samples.append(
+            CalibrationSample(gaze.x, gaze.y, head_pose.yaw, head_pose.pitch, screen_x, screen_y)
+        )
 
     def fit(self) -> None:
         if len(self._samples) < MIN_SAMPLES:
@@ -55,17 +69,19 @@ class GazeCalibrator:
                 f"Need at least {MIN_SAMPLES} samples to fit a calibration, "
                 f"got {len(self._samples)}"
             )
-        design = np.array([[s.gaze_x, s.gaze_y, 1.0] for s in self._samples])
+        design = np.array(
+            [[s.gaze_x, s.gaze_y, s.head_yaw, s.head_pitch, 1.0] for s in self._samples]
+        )
         target_x = np.array([s.screen_x for s in self._samples])
         target_y = np.array([s.screen_y for s in self._samples])
         coef_x, *_ = np.linalg.lstsq(design, target_x, rcond=None)
         coef_y, *_ = np.linalg.lstsq(design, target_y, rcond=None)
         self._transform = np.vstack([coef_x, coef_y])
 
-    def predict(self, gaze: GazePoint) -> tuple[float, float]:
+    def predict(self, gaze: GazePoint, head_pose: HeadPose) -> tuple[float, float]:
         if self._transform is None:
             raise CalibrationError("Calibration has not been fit yet; call fit() first")
-        vec = np.array([gaze.x, gaze.y, 1.0])
+        vec = np.array([gaze.x, gaze.y, head_pose.yaw, head_pose.pitch, 1.0])
         screen = self._transform @ vec
         return float(screen[0]), float(screen[1])
 

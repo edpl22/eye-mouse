@@ -5,6 +5,7 @@ from __future__ import annotations
 from eye_mouse.calibration.calibrate import CalibrationError, GazeCalibrator
 from eye_mouse.control.smoothing import ExponentialSmoother
 from eye_mouse.vision.gaze import GazePoint
+from eye_mouse.vision.head_pose import HeadPose
 
 
 class GazeCursorMapper:
@@ -16,6 +17,6 @@ class GazeCursorMapper:
         self._calibrator = calibrator
         self._smoother = smoother or ExponentialSmoother()
 
-    def update(self, gaze: GazePoint) -> tuple[float, float]:
-        screen_point = self._calibrator.predict(gaze)
+    def update(self, gaze: GazePoint, head_pose: HeadPose) -> tuple[float, float]:
+        screen_point = self._calibrator.predict(gaze, head_pose)
         return self._smoother.update(screen_point)

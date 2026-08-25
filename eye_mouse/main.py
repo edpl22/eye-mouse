@@ -9,7 +9,7 @@ import cv2
 import pyautogui
 
 from eye_mouse.calibration.calibrate import CalibrationError, GazeCalibrator
-from eye_mouse.calibration.workflow import run_calibration
+from eye_mouse.calibration.workflow import GazeReading, run_calibration
 from eye_mouse.camera.capture import CameraError, WebcamCapture
 from eye_mouse.config import DEFAULT_PROFILE, CameraConfig, Config
 from eye_mouse.control.gaze_control import GazeCursorMapper
@@ -21,7 +21,9 @@ from eye_mouse.gestures.eyebrow import EyebrowRaiseDetector
 from eye_mouse.gestures.head_tilt import HeadTiltScrollDetector
 from eye_mouse.vision.face_landmarks import FaceLandmarker
 from eye_mouse.vision.gaze import estimate_gaze
-from eye_mouse.vision.head_pose import estimate_head_pose
+from eye_mouse.vision.head_pose import HeadPose, estimate_head_pose
+
+NEUTRAL_HEAD_POSE = HeadPose(yaw=0.0, pitch=0.0, roll=0.0)
 
 # Landmark index for the tip of the nose, used as a simple visual anchor.
 NOSE_TIP_INDEX = 1
@@ -66,20 +68,28 @@ def run_calibrate(camera_index: int, config: Config, profile: str = DEFAULT_PROF
     camera_config = CameraConfig(device_index=camera_index)
     start_time = time.monotonic()
 
-    with WebcamCapture(camera_config) as cam, FaceLandmarker() as landmarker:
+    with WebcamCapture(camera_config) as cam, FaceLandmarker(
+        output_transformation_matrixes=True
+    ) as landmarker:
 
-        def sample_gaze():
+        def sample_reading():
             try:
                 frame = cam.read()
             except CameraError:
                 return None
             timestamp_ms = int((time.monotonic() - start_time) * 1000)
             faces = landmarker.detect(frame, timestamp_ms)
-            return estimate_gaze(faces[0].landmarks) if faces else None
+            if not faces or faces[0].transformation_matrix is None:
+                return None
+            gaze = estimate_gaze(faces[0].landmarks)
+            head_pose = estimate_head_pose(faces[0].transformation_matrix)
+            return GazeReading(gaze=gaze, head_pose=head_pose)
 
         print(f"Calibrating profile '{profile}'. "
-              "Look at each green dot as it appears. Press Ctrl+C to abort.")
-        calibrator = run_calibration(sample_gaze, pyautogui.size())
+              "Look at each green dot as it appears; small, natural head "
+              "movements while you do help the fit compensate for them "
+              "later. Press Ctrl+C to abort.")
+        calibrator = run_calibration(sample_reading, pyautogui.size())
 
     calibration_path = config.calibration_path(profile)
     calibrator.save(calibration_path)
@@ -133,8 +143,13 @@ def run_control(camera_index: int, config: Config, profile: str = DEFAULT_PROFIL
             if not faces:
                 continue
 
+            pose = (
+                estimate_head_pose(faces[0].transformation_matrix)
+                if faces[0].transformation_matrix is not None
+                else NEUTRAL_HEAD_POSE
+            )
             gaze = estimate_gaze(faces[0].landmarks)
-            target_x, target_y = mapper.update(gaze)
+            target_x, target_y = mapper.update(gaze, pose)
             try:
                 mouse.move_to(target_x, target_y)
             except pyautogui.FailSafeException:
@@ -143,18 +158,15 @@ def run_control(camera_index: int, config: Config, profile: str = DEFAULT_PROFIL
 
             blink = blink_detector.update(faces[0].blendshapes)
             eyebrow_raised = eyebrow_detector.update(faces[0].blendshapes)
-            events = {
+            tilt = head_tilt_detector.update(pose)
+            dispatcher.dispatch({
                 "blink_left": blink.left,
                 "blink_right": blink.right,
                 "blink_both": blink.both,
                 "eyebrow_raise": eyebrow_raised,
-            }
-            if faces[0].transformation_matrix is not None:
-                pose = estimate_head_pose(faces[0].transformation_matrix)
-                tilt = head_tilt_detector.update(pose)
-                events["head_tilt_up"] = tilt.up
-                events["head_tilt_down"] = tilt.down
-            dispatcher.dispatch(events)
+                "head_tilt_up": tilt.up,
+                "head_tilt_down": tilt.down,
+            })
 
 
 def main() -> None:
