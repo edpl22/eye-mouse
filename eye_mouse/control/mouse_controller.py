@@ -4,28 +4,34 @@ from __future__ import annotations
 
 import pyautogui
 
+from eye_mouse.control.screen import VirtualScreenBounds, get_virtual_screen_bounds
+
 
 class MouseController:
     """Moves and clicks the system mouse.
+
+    Movement is clamped to the full virtual desktop (every connected
+    monitor), not just the primary one, so multi-monitor setups work.
 
     The pyautogui corner fail-safe is left enabled: dragging the physical
     mouse to a screen corner raises ``pyautogui.FailSafeException`` and
     aborts programmatic control, which is the emergency stop for this app.
     """
 
-    def __init__(self, backend=pyautogui):
+    def __init__(self, backend=pyautogui, screen_bounds: VirtualScreenBounds | None = None):
         self._backend = backend
         self._backend.FAILSAFE = True
+        self._screen_bounds = screen_bounds or get_virtual_screen_bounds(backend)
 
     @property
-    def screen_size(self) -> tuple[int, int]:
-        return tuple(self._backend.size())
+    def screen_bounds(self) -> VirtualScreenBounds:
+        return self._screen_bounds
 
     def _clamp(self, x: float, y: float) -> tuple[int, int]:
-        width, height = self.screen_size
+        b = self._screen_bounds
         return (
-            int(max(0, min(width - 1, x))),
-            int(max(0, min(height - 1, y))),
+            int(max(b.x, min(b.x + b.width - 1, x))),
+            int(max(b.y, min(b.y + b.height - 1, y))),
         )
 
     def move_to(self, x: float, y: float, duration: float = 0.0) -> None:

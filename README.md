@@ -19,6 +19,9 @@ a regular webcam.
   eyebrows are bound to left/right click by default during gaze control.
 - Head-tilt scrolling, built but **opt-in** (not in the default bindings)
   until its pitch sign convention is validated live — see Limitations.
+- Multi-monitor cursor movement: clamped to the full virtual desktop
+  (every connected monitor, via Windows' `GetSystemMetrics`) rather than
+  just the primary display.
 
 The project currently ships the full pipeline from camera capture through
 calibrated, head-pose-compensated, gaze-controlled cursor movement with
@@ -34,7 +37,7 @@ Not available yet.
 eye_mouse/
 ├── camera/        # Webcam capture (cv2.VideoCapture wrapper)
 ├── vision/         # Face landmark detection, gaze, and head pose estimation
-├── control/        # Mouse control (pyautogui) and signal smoothing
+├── control/        # Mouse control, multi-monitor screen bounds, smoothing
 ├── gestures/        # Blink/eyebrow detection and configurable gesture dispatch
 ├── calibration/      # Gaze-to-screen mapping and on-screen calibration workflow
 ├── config.py        # Loadable/savable app configuration
@@ -189,6 +192,14 @@ model files are excluded from version control (see `.gitignore`).
   untuned against a live face — the debounce logic is unit-tested, but the
   actual blendshape score behavior for a real blink or brow raise hasn't
   been observed yet.
+- On-screen calibration only shows its dots on the primary monitor — the
+  fitted mapping still lets the cursor reach a secondary monitor during
+  `--control` (nothing clamps it out), but that region is extrapolated
+  beyond the calibrated range rather than directly calibrated, so accuracy
+  there is unverified.
+- True multi-monitor bounds detection is Windows-only
+  (`GetSystemMetrics`); other platforms fall back to the primary monitor,
+  same as before.
 - Single-face tracking only.
 - Not tested on macOS or Linux yet.
 
@@ -199,7 +210,8 @@ model files are excluded from version control (see `.gitignore`).
 - Cross-frame arbitration cooldown (same-frame arbitration exists; a
   blink and eyebrow raise that land on consecutive-but-different frames
   can still both fire)
-- Multi-monitor support
+- Show calibration dots across every monitor, not just the primary one
+- macOS/Linux virtual-desktop bounds detection (currently Windows-only)
 
 ## Contributing
 
