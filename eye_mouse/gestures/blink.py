@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from eye_mouse.gestures._debounce import ThresholdEdgeTrigger
+
 
 @dataclass
 class BlinkEvent:
@@ -18,28 +20,6 @@ class BlinkEvent:
     left: bool
     right: bool
     both: bool
-
-
-class _EyeBlinkTracker:
-    """Debounces one eye's blink score into an edge-triggered close event."""
-
-    def __init__(self, threshold: float, consecutive_frames: int):
-        self._threshold = threshold
-        self._consecutive_frames = consecutive_frames
-        self._streak = 0
-        self._active = False
-
-    def update(self, score: float) -> bool:
-        closed = score >= self._threshold
-        self._streak = self._streak + 1 if closed else 0
-
-        if not closed:
-            self._active = False
-            return False
-        if self._streak >= self._consecutive_frames and not self._active:
-            self._active = True
-            return True
-        return False
 
 
 class BlinkDetector:
@@ -52,8 +32,8 @@ class BlinkDetector:
     """
 
     def __init__(self, threshold: float = 0.5, consecutive_frames: int = 2):
-        self._left = _EyeBlinkTracker(threshold, consecutive_frames)
-        self._right = _EyeBlinkTracker(threshold, consecutive_frames)
+        self._left = ThresholdEdgeTrigger(threshold, consecutive_frames)
+        self._right = ThresholdEdgeTrigger(threshold, consecutive_frames)
 
     def update(self, blendshapes: dict) -> BlinkEvent:
         left = self._left.update(blendshapes.get("eyeBlinkLeft", 0.0))

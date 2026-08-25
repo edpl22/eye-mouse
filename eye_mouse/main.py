@@ -18,6 +18,7 @@ from eye_mouse.control.mouse_controller import MouseController
 from eye_mouse.control.smoothing import ExponentialSmoother
 from eye_mouse.gestures.blink import BlinkDetector
 from eye_mouse.gestures.dispatch import GestureDispatcher, build_action_registry
+from eye_mouse.gestures.eyebrow import EyebrowRaiseDetector
 from eye_mouse.vision.face_landmarks import FaceLandmarker
 from eye_mouse.vision.gaze import estimate_gaze
 
@@ -100,6 +101,10 @@ def run_control(camera_index: int, config: Config) -> None:
         threshold=config.gestures.blink_score_threshold,
         consecutive_frames=config.gestures.blink_consecutive_frames,
     )
+    eyebrow_detector = EyebrowRaiseDetector(
+        threshold=config.gestures.eyebrow_raise_threshold,
+        consecutive_frames=config.gestures.eyebrow_consecutive_frames,
+    )
     dispatcher = GestureDispatcher(config.gestures.bindings, build_action_registry(mouse))
     camera_config = CameraConfig(device_index=camera_index)
     start_time = time.monotonic()
@@ -128,9 +133,13 @@ def run_control(camera_index: int, config: Config) -> None:
                 break
 
             blink = blink_detector.update(faces[0].blendshapes)
-            dispatcher.dispatch(
-                {"blink_left": blink.left, "blink_right": blink.right, "blink_both": blink.both}
-            )
+            eyebrow_raised = eyebrow_detector.update(faces[0].blendshapes)
+            dispatcher.dispatch({
+                "blink_left": blink.left,
+                "blink_right": blink.right,
+                "blink_both": blink.both,
+                "eyebrow_raise": eyebrow_raised,
+            })
 
 
 def main() -> None:

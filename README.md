@@ -13,13 +13,13 @@ a regular webcam.
   exponential smoothing.
 - Head pose (yaw/pitch/roll) estimation from MediaPipe's facial
   transformation matrix — not yet used by anything (see Limitations).
-- Blink-to-click: blinking both eyes left-clicks during gaze control.
-- **Planned:** eyebrow-raise right click, head-pose scrolling, head-pose
-  gaze compensation.
+- Configurable gesture-driven clicks: blinking both eyes and raising your
+  eyebrows are bound to left/right click by default during gaze control.
+- **Planned:** head-pose scrolling, head-pose gaze compensation.
 
 The project currently ships the full pipeline from camera capture through
-calibrated, gaze-controlled cursor movement with blink-to-click;
-eyebrow-raise clicks, head-pose scrolling, and using head pose to
+calibrated, gaze-controlled cursor movement with configurable gesture
+clicks (blink, eyebrow raise); head-pose scrolling and using head pose to
 compensate gaze are not implemented yet.
 
 ## Demo / Screenshots
@@ -33,7 +33,7 @@ eye_mouse/
 ├── camera/        # Webcam capture (cv2.VideoCapture wrapper)
 ├── vision/         # Face landmark detection, gaze, and head pose estimation
 ├── control/        # Mouse control (pyautogui) and signal smoothing
-├── gestures/        # Blink detection (blendshape-based); eyebrow detection planned
+├── gestures/        # Blink/eyebrow detection and configurable gesture dispatch
 ├── calibration/      # Gaze-to-screen mapping and on-screen calibration workflow
 ├── config.py        # Loadable/savable app configuration
 └── main.py          # Debug entry point
@@ -96,19 +96,24 @@ this. While it's running, blinking both eyes left-clicks.
 
 ## Gestures
 
-Gesture detectors report named events (e.g. `blink_both`, `blink_left`);
+Gesture detectors report named events (e.g. `blink_both`, `eyebrow_raise`);
 which action each event triggers is a configurable binding
-(`Config.gestures.bindings`, default `{"blink_both": "left_click"}`), not
-fixed in code — different people want different physical gestures for the
-same action. Available actions: `left_click`, `right_click`, `none`.
+(`Config.gestures.bindings`, default `{"blink_both": "left_click",
+"eyebrow_raise": "right_click"}`), not fixed in code — different people
+want different physical gestures for the same action. Available actions:
+`left_click`, `right_click`, `none`.
 
 - Blink: `blink_left` / `blink_right` / `blink_both` events, active during
   `--control`. Detected via MediaPipe's `eyeBlinkLeft`/`eyeBlinkRight`
   blendshape scores, debounced over
   `Config.gestures.blink_consecutive_frames` frames so a single noisy frame
   doesn't fire a click; each event triggers once per closed-eye streak.
-- **Planned:** eyebrow raise and head-pose events (e.g. `head_up`), so they
-  can be bound the same way; head pitch scrolling.
+- Eyebrow raise: `eyebrow_raise` event. Averages
+  `browInnerUp`/`browOuterUpLeft`/`browOuterUpRight`, debounced over
+  `Config.gestures.eyebrow_consecutive_frames` frames the same way as
+  blink.
+- **Planned:** head-pose events (e.g. `head_up`), so they can be bound the
+  same way; head pitch scrolling.
 
 ## Safety
 
@@ -151,16 +156,16 @@ model files are excluded from version control (see `.gitignore`).
   positive yaw is a left or right turn) haven't been validated live.
 - Cursor smoothing uses a fixed default (`Config.smoothing.alpha`); it is
   not yet tuned or exposed as a CLI option.
-- Blink detection's default threshold (`Config.gestures`) is untuned
-  against a live face — the logic is unit-tested, but the actual
-  eyeBlinkLeft/Right score behavior for a real blink hasn't been observed.
+- Blink and eyebrow-raise default thresholds (`Config.gestures`) are
+  untuned against a live face — the debounce logic is unit-tested, but the
+  actual blendshape score behavior for a real blink or brow raise hasn't
+  been observed yet.
 - Single-face tracking only.
 - Not tested on macOS or Linux yet.
 
 ## Roadmap
 
 - Head-pose compensation for gaze estimation
-- Eyebrow-raise right click
 - Head-pose-based scrolling
 - Gesture arbitration (avoiding conflicting simultaneous gestures)
 - Multi-monitor support

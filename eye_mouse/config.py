@@ -29,11 +29,14 @@ class GestureConfig:
     blink_score_threshold: float = 0.5
     blink_consecutive_frames: int = 2
     eyebrow_raise_threshold: float = 0.35
+    eyebrow_consecutive_frames: int = 3
     # Maps a gesture event name (e.g. "blink_both") to an action name
     # (e.g. "left_click"); see eye_mouse.gestures.dispatch. Different users
     # want different physical gestures for the same action, so this is
     # user-editable rather than fixed in code.
-    bindings: dict[str, str] = field(default_factory=lambda: {"blink_both": "left_click"})
+    bindings: dict[str, str] = field(
+        default_factory=lambda: {"blink_both": "left_click", "eyebrow_raise": "right_click"}
+    )
 
 
 @dataclass
