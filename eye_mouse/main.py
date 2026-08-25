@@ -115,28 +115,29 @@ def run_control(camera_index: int, config: Config, profile: str = DEFAULT_PROFIL
             f"Run `eye-mouse --calibrate --profile {profile}` first."
         )
     calibrator = GazeCalibrator.load(calibration_path)
+    mouse = MouseController()
     try:
         mapper = GazeCursorMapper(calibrator, ExponentialSmoother(alpha=config.smoothing.alpha))
+        blink_detector = BlinkDetector(
+            threshold=config.gestures.blink_score_threshold,
+            consecutive_frames=config.gestures.blink_consecutive_frames,
+        )
+        eyebrow_detector = EyebrowRaiseDetector(
+            threshold=config.gestures.eyebrow_raise_threshold,
+            consecutive_frames=config.gestures.eyebrow_consecutive_frames,
+        )
+        head_tilt_detector = HeadTiltScrollDetector(
+            pitch_threshold=config.gestures.head_tilt_pitch_threshold
+        )
+        dispatcher = GestureDispatcher(
+            config.gestures.bindings,
+            build_action_registry(mouse),
+            cooldown_seconds=config.gestures.click_cooldown_seconds,
+        )
     except CalibrationError as exc:
         raise SystemExit(f"{exc} Run `eye-mouse --calibrate` again.") from exc
-
-    mouse = MouseController()
-    blink_detector = BlinkDetector(
-        threshold=config.gestures.blink_score_threshold,
-        consecutive_frames=config.gestures.blink_consecutive_frames,
-    )
-    eyebrow_detector = EyebrowRaiseDetector(
-        threshold=config.gestures.eyebrow_raise_threshold,
-        consecutive_frames=config.gestures.eyebrow_consecutive_frames,
-    )
-    head_tilt_detector = HeadTiltScrollDetector(
-        pitch_threshold=config.gestures.head_tilt_pitch_threshold
-    )
-    dispatcher = GestureDispatcher(
-        config.gestures.bindings,
-        build_action_registry(mouse),
-        cooldown_seconds=config.gestures.click_cooldown_seconds,
-    )
+    except ValueError as exc:
+        raise SystemExit(f"{exc} Check your config file.") from exc
     camera_config = CameraConfig(device_index=camera_index)
     start_time = time.monotonic()
 
