@@ -1,20 +1,21 @@
-"""Entry point: live face-landmark debug view, or on-screen gaze calibration.
-
-Gaze-to-cursor control (actually moving the mouse from calibrated gaze) is
-not wired up yet (see README Roadmap).
-"""
+"""Entry point: debug view, on-screen gaze calibration, or gaze cursor control."""
 
 from __future__ import annotations
 
 import argparse
 import time
+from pathlib import Path
 
 import cv2
 import pyautogui
 
+from eye_mouse.calibration.calibrate import CalibrationError, GazeCalibrator
 from eye_mouse.calibration.workflow import run_calibration
 from eye_mouse.camera.capture import CameraError, WebcamCapture
 from eye_mouse.config import CameraConfig, Config
+from eye_mouse.control.gaze_control import GazeCursorMapper
+from eye_mouse.control.mouse_controller import MouseController
+from eye_mouse.control.smoothing import ExponentialSmoother
 from eye_mouse.vision.face_landmarks import FaceLandmarker
 from eye_mouse.vision.gaze import estimate_gaze
 
@@ -80,6 +81,45 @@ def run_calibrate(camera_index: int, config: Config) -> None:
           f"({calibrator.num_samples} points captured)")
 
 
+def run_control(camera_index: int, config: Config) -> None:
+    calibration_path = Path(config.calibration_path)
+    if not calibration_path.exists():
+        raise SystemExit(
+            f"No calibration found at {calibration_path}. Run `eye-mouse --calibrate` first."
+        )
+    calibrator = GazeCalibrator.load(calibration_path)
+    try:
+        mapper = GazeCursorMapper(calibrator, ExponentialSmoother(alpha=config.smoothing.alpha))
+    except CalibrationError as exc:
+        raise SystemExit(f"{exc} Run `eye-mouse --calibrate` again.") from exc
+
+    mouse = MouseController()
+    camera_config = CameraConfig(device_index=camera_index)
+    start_time = time.monotonic()
+
+    with WebcamCapture(camera_config) as cam, FaceLandmarker() as landmarker:
+        print("Gaze control active. Drag the mouse into a screen corner or press Ctrl+C to stop.")
+        while True:
+            try:
+                frame = cam.read()
+            except CameraError as exc:
+                print(f"camera error: {exc}")
+                break
+
+            timestamp_ms = int((time.monotonic() - start_time) * 1000)
+            faces = landmarker.detect(frame, timestamp_ms)
+            if not faces:
+                continue
+
+            gaze = estimate_gaze(faces[0].landmarks)
+            target_x, target_y = mapper.update(gaze)
+            try:
+                mouse.move_to(target_x, target_y)
+            except pyautogui.FailSafeException:
+                print("Fail-safe triggered; stopping.")
+                break
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Eye Mouse")
     parser.add_argument("--camera-index", type=int, default=0)
@@ -87,11 +127,16 @@ def main() -> None:
     parser.add_argument(
         "--calibrate", action="store_true", help="run on-screen gaze calibration and save it"
     )
+    parser.add_argument(
+        "--control", action="store_true", help="move the cursor using calibrated gaze"
+    )
     args = parser.parse_args()
 
     try:
         if args.calibrate:
             run_calibrate(args.camera_index, Config())
+        elif args.control:
+            run_control(args.camera_index, Config())
         else:
             run(args.camera_index, args.show)
     except KeyboardInterrupt:

@@ -9,13 +9,14 @@ a regular webcam.
 - Webcam capture wrapped behind a small, testable interface.
 - Normalized binocular gaze estimation from iris and eye-corner landmarks.
 - 9-point on-screen calibration, fitting a per-user gaze-to-screen mapping.
-- **Planned:** using that mapping to actually move the cursor, blink-based
-  clicking, eyebrow-raise gestures, head-pose scrolling, cursor smoothing.
+- Gaze-controlled cursor movement, using the calibrated mapping with
+  exponential smoothing.
+- **Planned:** blink-based clicking, eyebrow-raise gestures, head-pose
+  scrolling.
 
-The project currently ships camera capture, face-landmark detection, gaze
-estimation, and screen calibration end to end; the calibrated mapping is
-not yet wired to move the mouse, and gesture-driven clicks and head-pose
-scrolling are not implemented yet.
+The project currently ships the full pipeline from camera capture through
+calibrated, gaze-controlled cursor movement; gesture-driven clicks and
+head-pose scrolling are not implemented yet.
 
 ## Demo / Screenshots
 
@@ -78,8 +79,16 @@ eye-mouse --calibrate
 Shows 9 points across the screen in turn; look at each one as it appears.
 Gaze samples are averaged per point and fit to a per-user affine mapping
 from normalized gaze to screen pixels, saved to
-`~/.eye_mouse/calibration.json`. This mapping is not yet used to move the
-cursor — see Limitations.
+`~/.eye_mouse/calibration.json`.
+
+Then control the cursor with your gaze:
+
+```bash
+eye-mouse --control
+```
+
+Requires a calibration to already exist. See Safety below before running
+this.
 
 ## Gestures
 
@@ -91,10 +100,10 @@ cursor — see Limitations.
 
 ## Safety
 
-`pyautogui`'s corner fail-safe is enabled: dragging the physical mouse
-cursor into a screen corner raises `pyautogui.FailSafeException` and halts
-programmatic control immediately. This is the emergency stop once
-gesture-driven control is implemented.
+`--control` takes over your real mouse cursor. `pyautogui`'s corner
+fail-safe is enabled: dragging the physical mouse cursor into a screen
+corner raises `pyautogui.FailSafeException`, which `eye-mouse` catches to
+stop gaze control immediately. `Ctrl+C` also stops it.
 
 ## Configuration
 
@@ -120,19 +129,17 @@ model files are excluded from version control (see `.gitignore`).
 
 ## Limitations
 
-- The calibrated gaze-to-screen mapping is not yet used to move the cursor;
-  `--calibrate` only produces and saves the mapping.
 - Gaze estimation does not compensate for head rotation/translation yet;
   moving your head changes the reading even if your eyes stay fixed on the
-  same point, which also limits calibration accuracy.
+  same point, which limits both calibration and control accuracy.
+- Cursor smoothing uses a fixed default (`Config.smoothing.alpha`); it is
+  not yet tuned or exposed as a CLI option.
 - Single-face tracking only.
 - Not tested on macOS or Linux yet.
 
 ## Roadmap
 
-- Wire calibrated gaze mapping to actual cursor movement
 - Head-pose compensation for gaze estimation
-- Cursor smoothing tuned for gaze input
 - Blink-based left click
 - Eyebrow-raise right click
 - Head-pose-based scrolling
