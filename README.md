@@ -11,12 +11,15 @@ a regular webcam.
 - 9-point on-screen calibration, fitting a per-user gaze-to-screen mapping.
 - Gaze-controlled cursor movement, using the calibrated mapping with
   exponential smoothing.
+- Head pose (yaw/pitch/roll) estimation from MediaPipe's facial
+  transformation matrix — not yet used by anything (see Limitations).
 - **Planned:** blink-based clicking, eyebrow-raise gestures, head-pose
-  scrolling.
+  scrolling, head-pose gaze compensation.
 
 The project currently ships the full pipeline from camera capture through
-calibrated, gaze-controlled cursor movement; gesture-driven clicks and
-head-pose scrolling are not implemented yet.
+calibrated, gaze-controlled cursor movement; gesture-driven clicks,
+head-pose scrolling, and using head pose to compensate gaze are not
+implemented yet.
 
 ## Demo / Screenshots
 
@@ -27,7 +30,7 @@ Not available yet.
 ```text
 eye_mouse/
 ├── camera/        # Webcam capture (cv2.VideoCapture wrapper)
-├── vision/         # MediaPipe face landmark detection and gaze estimation
+├── vision/         # Face landmark detection, gaze, and head pose estimation
 ├── control/        # Mouse control (pyautogui) and signal smoothing
 ├── gestures/        # Planned: blink/eyebrow gesture detection
 ├── calibration/      # Gaze-to-screen mapping and on-screen calibration workflow
@@ -131,7 +134,10 @@ model files are excluded from version control (see `.gitignore`).
 
 - Gaze estimation does not compensate for head rotation/translation yet;
   moving your head changes the reading even if your eyes stay fixed on the
-  same point, which limits both calibration and control accuracy.
+  same point, which limits both calibration and control accuracy. Head
+  pose estimation exists (`eye_mouse.vision.head_pose`) but isn't wired
+  into gaze compensation yet, and its axis sign conventions (e.g. whether
+  positive yaw is a left or right turn) haven't been validated live.
 - Cursor smoothing uses a fixed default (`Config.smoothing.alpha`); it is
   not yet tuned or exposed as a CLI option.
 - Single-face tracking only.
