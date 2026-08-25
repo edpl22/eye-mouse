@@ -128,6 +128,13 @@ same frame is common, since those facial movements are correlated, not
 independent — only the first one listed in `bindings` fires. Order your
 bindings dict with whichever gesture should win ties listed first.
 
+Arbitration also extends across frames for clicks:
+`Config.gestures.click_cooldown_seconds` (default 0.15s) blocks a
+*different* click action from firing too soon after the last one, so a
+blink and a slightly-delayed correlated eyebrow raise landing on adjacent
+frames still can't fire both a left and a right click. Scrolling is
+exempt, so it isn't interrupted by this and doesn't trigger it either.
+
 - Blink: `blink_left` / `blink_right` / `blink_both` events, active during
   `--control`. Detected via MediaPipe's `eyeBlinkLeft`/`eyeBlinkRight`
   blendshape scores, debounced over
@@ -188,10 +195,12 @@ model files are excluded from version control (see `.gitignore`).
   calibration data shows, sign included.
 - Cursor smoothing uses a fixed default (`Config.smoothing.alpha`); it is
   not yet tuned or exposed as a CLI option.
-- Blink and eyebrow-raise default thresholds (`Config.gestures`) are
-  untuned against a live face — the debounce logic is unit-tested, but the
-  actual blendshape score behavior for a real blink or brow raise hasn't
-  been observed yet.
+- Blink/eyebrow-raise thresholds and the click cooldown (`Config.gestures`)
+  are untuned against a live face — the logic is unit-tested, but the
+  actual blendshape score behavior for a real blink or brow raise, and
+  whether 0.15s is the right cooldown window, haven't been observed yet.
+  A cooldown that's too long could delay or drop a legitimate quick
+  second click.
 - On-screen calibration only shows its dots on the primary monitor — the
   fitted mapping still lets the cursor reach a secondary monitor during
   `--control` (nothing clamps it out), but that region is extrapolated
@@ -207,9 +216,6 @@ model files are excluded from version control (see `.gitignore`).
 
 - Validate head-pose compensation and head-tilt scroll direction live,
   and enable head-tilt scrolling by default once confirmed
-- Cross-frame arbitration cooldown (same-frame arbitration exists; a
-  blink and eyebrow raise that land on consecutive-but-different frames
-  can still both fire)
 - Show calibration dots across every monitor, not just the primary one
 - macOS/Linux virtual-desktop bounds detection (currently Windows-only)
 

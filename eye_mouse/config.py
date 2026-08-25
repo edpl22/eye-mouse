@@ -35,6 +35,11 @@ class GestureConfig:
     # face, so head_tilt_* isn't in the default bindings below — add it
     # yourself once you've confirmed which direction is positive for you.
     head_tilt_pitch_threshold: float = 15.0
+    # Minimum time between two click actions firing, even from different
+    # gestures — a blink and a correlated eyebrow raise landing on adjacent
+    # frames shouldn't fire both a left and a right click. Does not affect
+    # scroll. See eye_mouse.gestures.dispatch.GestureDispatcher.
+    click_cooldown_seconds: float = 0.15
     # Maps a gesture event name (e.g. "blink_both") to an action name
     # (e.g. "left_click"); see eye_mouse.gestures.dispatch. Different users
     # want different physical gestures for the same action, so this is

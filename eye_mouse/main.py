@@ -122,7 +122,11 @@ def run_control(camera_index: int, config: Config, profile: str = DEFAULT_PROFIL
     head_tilt_detector = HeadTiltScrollDetector(
         pitch_threshold=config.gestures.head_tilt_pitch_threshold
     )
-    dispatcher = GestureDispatcher(config.gestures.bindings, build_action_registry(mouse))
+    dispatcher = GestureDispatcher(
+        config.gestures.bindings,
+        build_action_registry(mouse),
+        cooldown_seconds=config.gestures.click_cooldown_seconds,
+    )
     camera_config = CameraConfig(device_index=camera_index)
     start_time = time.monotonic()
 
