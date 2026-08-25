@@ -224,7 +224,8 @@ model files are excluded from version control (see `.gitignore`).
 
 ## Contributing
 
-Not documented yet; the project is in early development.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, code style, and test
+conventions.
 
 ## License
 
