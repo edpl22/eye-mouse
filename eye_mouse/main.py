@@ -89,7 +89,13 @@ def run_calibrate(camera_index: int, config: Config, profile: str = DEFAULT_PROF
               "Look at each green dot as it appears; small, natural head "
               "movements while you do help the fit compensate for them "
               "later. Press Ctrl+C to abort.")
-        calibrator = run_calibration(sample_reading, pyautogui.size())
+        try:
+            calibrator = run_calibration(sample_reading, pyautogui.size())
+        except CalibrationError as exc:
+            raise SystemExit(
+                f"{exc} Too few points captured your face reliably — check "
+                "lighting and that you're facing the camera, then try again."
+            ) from exc
 
     calibration_path = config.calibration_path(profile)
     calibrator.save(calibration_path)
