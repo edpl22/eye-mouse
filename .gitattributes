@@ -1,0 +1,4 @@
+# Normalize line endings to LF in the repository and on checkout, so
+# contributors on different OSes (and different core.autocrlf settings)
+# get consistent files instead of Git silently converting on every clone.
+* text=auto eol=lf
