@@ -184,7 +184,7 @@ def validate_smoothing_alpha(value: float) -> None:
         raise ValueError(f"--smoothing-alpha must be in (0, 1], got {value}")
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Eye Mouse")
     parser.add_argument("--camera-index", type=int, default=0)
     parser.add_argument("--show", action="store_true", help="open a debug preview window")
@@ -206,7 +206,7 @@ def main() -> None:
         help="override cursor smoothing, (0, 1]; lower = smoother but laggier "
         "(default: value from config)",
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.smoothing_alpha is not None:
         try:
@@ -227,6 +227,8 @@ def main() -> None:
             run(args.camera_index, args.show)
     except KeyboardInterrupt:
         pass
+    except (CameraError, FileNotFoundError) as exc:
+        raise SystemExit(str(exc)) from exc
 
 
 if __name__ == "__main__":

@@ -3,8 +3,9 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from eye_mouse.calibration.calibrate import CalibrationError
+from eye_mouse.camera.capture import CameraError
 from eye_mouse.config import Config
-from eye_mouse.main import run_calibrate, validate_smoothing_alpha
+from eye_mouse.main import main, run_calibrate, validate_smoothing_alpha
 
 
 @pytest.mark.parametrize("value", [0.01, 0.35, 1.0])
@@ -32,3 +33,19 @@ def test_run_calibrate_exits_cleanly_when_too_few_points_captured(
 
     with pytest.raises(SystemExit):
         run_calibrate(0, config)
+
+
+@patch("eye_mouse.main.run_control")
+def test_main_exits_cleanly_when_camera_fails_to_open(mock_run_control):
+    mock_run_control.side_effect = CameraError("Could not open camera at device index 0")
+
+    with pytest.raises(SystemExit):
+        main(["--control"])
+
+
+@patch("eye_mouse.main.run")
+def test_main_exits_cleanly_when_model_file_is_missing(mock_run):
+    mock_run.side_effect = FileNotFoundError("MediaPipe model not found")
+
+    with pytest.raises(SystemExit):
+        main([])
