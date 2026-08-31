@@ -1,16 +1,26 @@
 """Maps normalized gaze coordinates and head pose to screen pixel coordinates.
 
-Fits an affine transform (least squares) from gaze plus head yaw/pitch to
-a screen point, from samples gathered by asking the user to look at known
-screen locations. Including head yaw/pitch as regression inputs lets the
-fit absorb whatever gaze-shifting effect head movement has for this
-specific user and camera setup, without hand-tuning a compensation
-formula or needing to know which direction is "positive" yaw/pitch.
+Fits an affine transform from gaze plus head yaw/pitch to a screen point,
+from samples gathered by asking the user to look at known screen
+locations. Including head yaw/pitch as regression inputs lets the fit
+absorb whatever gaze-shifting effect head movement has for this specific
+user and camera setup, without hand-tuning a compensation formula or
+needing to know which direction is "positive" yaw/pitch.
 
-This only works if calibration samples actually vary in head pose — if the
-user holds their head still while calibrating, the yaw/pitch coefficients
-are underdetermined (least squares picks the minimum-norm, near-zero
-solution) and little compensation is learned.
+The fit uses truncated least squares (``rcond``) rather than the default
+minimum-norm solution. This matters a lot in practice: live-tested with a
+real 9-point calibration where the user (reasonably) didn't move their
+eyes or head much horizontally/in pitch, the default plain least squares
+solve produced enormous, wildly extrapolating coefficients — predicted
+cursor targets swinging thousands of pixels off-screen for ordinary
+gaze — because those near-constant input columns are numerically
+underdetermined and the default solver happily fits huge coefficients
+along a direction the data barely constrains. Truncating singular values
+below ``FIT_RCOND`` of the largest instead drops those underdetermined
+directions to zero contribution rather than fitting noise, while
+verified (via synthetic tests) to leave well-determined directions —
+including genuine head-pose compensation, when the calibration actually
+captured real pitch/yaw variation — unaffected.
 """
 
 from __future__ import annotations
@@ -30,6 +40,12 @@ class CalibrationError(RuntimeError):
 
 
 MIN_SAMPLES = 5
+
+# Singular values below this fraction of the largest are treated as zero
+# (see module docstring). 0.127/20.3 ~ 0.006 was the ratio that separated
+# genuinely underdetermined directions from real signal in the live test
+# that motivated this; 0.01 sits just above that with a small margin.
+FIT_RCOND = 1e-2
 
 
 @dataclass
@@ -74,8 +90,8 @@ class GazeCalibrator:
         )
         target_x = np.array([s.screen_x for s in self._samples])
         target_y = np.array([s.screen_y for s in self._samples])
-        coef_x, *_ = np.linalg.lstsq(design, target_x, rcond=None)
-        coef_y, *_ = np.linalg.lstsq(design, target_y, rcond=None)
+        coef_x, *_ = np.linalg.lstsq(design, target_x, rcond=FIT_RCOND)
+        coef_y, *_ = np.linalg.lstsq(design, target_y, rcond=FIT_RCOND)
         self._transform = np.vstack([coef_x, coef_y])
 
     def predict(self, gaze: GazePoint, head_pose: HeadPose) -> tuple[float, float]:

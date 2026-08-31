@@ -209,13 +209,23 @@ model files are excluded from version control (see `.gitignore`).
 
 ## Limitations
 
-- Head-pose gaze compensation is only as good as the head-pose variation
-  present during calibration (see Calibration) — a calibration done with
-  a rigidly still head won't compensate for movement during control.
-  Head pose's own axis assignment and sign conventions have now been
-  validated live (see Calibration), so the compensation should behave
-  correctly; overall accuracy of the full `--control` pipeline still
-  hasn't been assessed end to end.
+- `--control` accuracy has real, live-confirmed problems beyond the
+  numerical fix above:
+  - Absolute head pitch drifts substantially with sitting position and
+    distance from the camera — the same setup read roughly -6° during one
+    calibration and -25° a few minutes later with no deliberate head
+    movement. Since head pose is a calibration input, this drift alone
+    can push predicted cursor position far off — live-tested predictions
+    landed 1.5-3x outside actual screen dimensions after such a drift.
+  - This is the same root cause as head-tilt scrolling's absolute
+    (not resting-position-relative) threshold below; both would likely
+    be fixed together by baselining head pose against a per-session
+    neutral reading rather than using it absolutely.
+  - Separately, a calibration session where gaze and head pose barely
+    vary (see Calibration) still calibrates poorly even with bounded,
+    non-exploding coefficients — truncated least squares prevents the
+    catastrophic failure mode but can't manufacture accuracy from data
+    that didn't vary enough to support it.
 - Head-tilt scrolling's threshold is an absolute pitch value, not
   relative to the user's resting head position — live-tested and found
   to sit continuously past the default 15° threshold for at least one
@@ -247,10 +257,13 @@ model files are excluded from version control (see `.gitignore`).
 
 ## Roadmap
 
-- Neutral-baseline offset for head-tilt scrolling (subtract resting
-  pitch before comparing to the threshold), then enable it by default
-- Assess full `--control` gaze accuracy end to end with a real
-  calibration and head-pose compensation in play
+- Neutral-baseline offset for head pose (subtract a per-session resting
+  reading before using pitch/yaw), needed for both head-tilt scrolling
+  and to stop head-pose drift from throwing off gaze calibration — see
+  Limitations for the live-confirmed evidence for both
+- Redo `--control` accuracy assessment with a calibration session that
+  deliberately varies gaze and head pose across the full range, once the
+  above is in place
 - Show calibration dots across every monitor, not just the primary one
 - macOS/Linux virtual-desktop bounds detection (currently Windows-only)
 
