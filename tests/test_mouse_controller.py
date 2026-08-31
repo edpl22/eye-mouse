@@ -15,6 +15,13 @@ def test_enables_failsafe_on_backend():
     assert backend.FAILSAFE is True
 
 
+def test_disables_pause_on_backend():
+    # pyautogui's default PAUSE (0.1s after every call) caps the whole
+    # control loop's frame rate since move_to() runs every frame.
+    _, backend = _controller_with_fake_backend()
+    assert backend.PAUSE == 0.0
+
+
 def test_move_to_within_bounds_passes_through():
     controller, backend = _controller_with_fake_backend()
     controller.move_to(500, 300)

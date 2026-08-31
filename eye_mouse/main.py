@@ -22,9 +22,12 @@ from eye_mouse.control.smoothing import ExponentialSmoother
 from eye_mouse.gestures.blink import BlinkDetector
 from eye_mouse.gestures.dispatch import GestureDispatcher, build_action_registry
 from eye_mouse.gestures.eyebrow import EyebrowRaiseDetector
+from eye_mouse.gestures.gaze_edge import GazeEdgeScrollDetector
+from eye_mouse.gestures.hand import HandGestureEvent, HandGestureScrollDetector
 from eye_mouse.gestures.head_tilt import HeadTiltScrollDetector
 from eye_mouse.vision.face_landmarks import FaceLandmarker
 from eye_mouse.vision.gaze import estimate_gaze
+from eye_mouse.vision.hand_gesture import HandGestureRecognizer
 from eye_mouse.vision.head_pose import HeadPose, estimate_head_pose
 
 NEUTRAL_HEAD_POSE = HeadPose(yaw=0.0, pitch=0.0, roll=0.0)
@@ -129,6 +132,12 @@ def run_control(camera_index: int, config: Config, profile: str = DEFAULT_PROFIL
         head_tilt_detector = HeadTiltScrollDetector(
             pitch_threshold=config.gestures.head_tilt_pitch_threshold
         )
+        gaze_scroll_detector = GazeEdgeScrollDetector(
+            mouse.screen_bounds, margin_fraction=config.gestures.gaze_scroll_margin_fraction
+        )
+        hand_gesture_detector = HandGestureScrollDetector(
+            min_score=config.gestures.hand_gesture_min_score
+        )
         dispatcher = GestureDispatcher(
             config.gestures.bindings,
             build_action_registry(mouse),
@@ -141,9 +150,15 @@ def run_control(camera_index: int, config: Config, profile: str = DEFAULT_PROFIL
     camera_config = CameraConfig(device_index=camera_index)
     start_time = time.monotonic()
 
-    with WebcamCapture(camera_config) as cam, FaceLandmarker(
-        output_transformation_matrixes=True
-    ) as landmarker:
+    hand_frame_interval = max(1, config.gestures.hand_gesture_frame_interval)
+    last_hand_event = HandGestureEvent(thumbs_up=False, thumbs_down=False)
+    frame_count = 0
+
+    with (
+        WebcamCapture(camera_config) as cam,
+        FaceLandmarker(output_transformation_matrixes=True) as landmarker,
+        HandGestureRecognizer() as hand_recognizer,
+    ):
         print("Gaze control active. "
               "Drag the mouse into a screen corner or press Ctrl+C to stop.")
         while True:
@@ -174,6 +189,17 @@ def run_control(camera_index: int, config: Config, profile: str = DEFAULT_PROFIL
             blink = blink_detector.update(faces[0].blendshapes)
             eyebrow_raised = eyebrow_detector.update(faces[0].blendshapes)
             tilt = head_tilt_detector.update(pose)
+            gaze_scroll = gaze_scroll_detector.update(target_y)
+
+            frame_count += 1
+            if frame_count % hand_frame_interval == 0:
+                hand_gesture = hand_recognizer.recognize(frame, timestamp_ms)
+                last_hand_event = hand_gesture_detector.update(
+                    hand_gesture.category_name if hand_gesture else None,
+                    hand_gesture.score if hand_gesture else 0.0,
+                )
+            hand = last_hand_event
+
             dispatcher.dispatch({
                 "blink_left": blink.left,
                 "blink_right": blink.right,
@@ -181,6 +207,10 @@ def run_control(camera_index: int, config: Config, profile: str = DEFAULT_PROFIL
                 "eyebrow_raise": eyebrow_raised,
                 "head_tilt_up": tilt.up,
                 "head_tilt_down": tilt.down,
+                "gaze_scroll_up": gaze_scroll.up,
+                "gaze_scroll_down": gaze_scroll.down,
+                "thumbs_up": hand.thumbs_up,
+                "thumbs_down": hand.thumbs_down,
             })
 
 

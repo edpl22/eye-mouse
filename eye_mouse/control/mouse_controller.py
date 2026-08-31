@@ -16,11 +16,21 @@ class MouseController:
     The pyautogui corner fail-safe is left enabled: dragging the physical
     mouse to a screen corner raises ``pyautogui.FailSafeException`` and
     aborts programmatic control, which is the emergency stop for this app.
+
+    pyautogui.PAUSE defaults to 0.1s added after every call — fine for a
+    scripted sequence of discrete actions, but it silently capped this
+    app's whole control loop at ~10fps regardless of anything else, since
+    move_to() runs every frame (confirmed live: removing it recovered the
+    loop's full ~29fps face-detection rate). Set to 0 here since our own
+    smoothing already paces cursor movement; this is a global
+    pyautogui.PAUSE change, affecting the whole process, not just this
+    instance.
     """
 
     def __init__(self, backend=pyautogui, screen_bounds: VirtualScreenBounds | None = None):
         self._backend = backend
         self._backend.FAILSAFE = True
+        self._backend.PAUSE = 0.0
         self._screen_bounds = screen_bounds or get_virtual_screen_bounds(backend)
 
     @property

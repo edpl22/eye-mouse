@@ -18,10 +18,11 @@ a regular webcam.
   validated live against real head motion (see Calibration).
 - Configurable gesture-driven clicks: blinking both eyes and raising your
   eyebrows are bound to left/right click by default during gaze control.
-- Head-tilt scrolling, built but **opt-in** (not in the default bindings)
-  — its direction is now confirmed, but the threshold is absolute rather
-  than relative to your resting head position, so it can misfire at rest
-  depending on your camera setup; see Limitations.
+- Thumbs-up/down scrolling, via MediaPipe's canned hand Gesture
+  Recognizer — bound to scroll by default, live-tested to not misfire
+  during ordinary gaze-controlled use.
+- Head-tilt and gaze-edge scrolling also exist as alternative scroll
+  triggers (not bound by default) — see Gestures.
 - Multi-monitor cursor movement: clamped to the full virtual desktop
   (every connected monitor, via Windows' `GetSystemMetrics`) rather than
   just the primary display.
@@ -39,9 +40,9 @@ Not available yet.
 ```text
 eye_mouse/
 ├── camera/        # Webcam capture (cv2.VideoCapture wrapper)
-├── vision/         # Face landmark detection, gaze, and head pose estimation
+├── vision/         # Face/hand landmark detection, gaze, and head pose estimation
 ├── control/        # Mouse control, multi-monitor screen bounds, smoothing
-├── gestures/        # Blink/eyebrow detection and configurable gesture dispatch
+├── gestures/        # Blink/eyebrow/hand/head/gaze-edge detection, gesture dispatch
 ├── calibration/      # Gaze-to-screen mapping and on-screen calibration workflow
 ├── config.py        # Loadable/savable app configuration
 └── main.py          # Debug entry point
@@ -66,8 +67,9 @@ pip install -e ".[dev]"
 python scripts/download_models.py
 ```
 
-The MediaPipe face landmark model (`models/face_landmarker.task`, ~3.7 MB) is
-downloaded separately rather than committed to the repository.
+MediaPipe's face landmark (`models/face_landmarker.task`, ~3.7 MB) and hand
+gesture (`models/gesture_recognizer.task`, ~8 MB) models are downloaded
+separately rather than committed to the repository.
 
 ## Usage
 
@@ -138,9 +140,10 @@ left-clicks (see Gestures). Add `--smoothing-alpha 0.2` (any value in
 Gesture detectors report named events (e.g. `blink_both`, `eyebrow_raise`);
 which action each event triggers is a configurable binding
 (`Config.gestures.bindings`, default `{"blink_both": "left_click",
-"eyebrow_raise": "right_click"}`), not fixed in code — different people
-want different physical gestures for the same action. Available actions:
-`left_click`, `right_click`, `scroll_up`, `scroll_down`, `none`.
+"eyebrow_raise": "right_click", "thumbs_up": "scroll_up", "thumbs_down":
+"scroll_down"}`), not fixed in code — different people want different
+physical gestures for the same action. Available actions: `left_click`,
+`right_click`, `scroll_up`, `scroll_down`, `none`.
 
 At most one action fires per frame (gesture arbitration): if two bound
 events are true at once — a blink and an eyebrow raise triggering the
@@ -164,6 +167,20 @@ exempt, so it isn't interrupted by this and doesn't trigger it either.
   `browInnerUp`/`browOuterUpLeft`/`browOuterUpRight`, debounced over
   `Config.gestures.eyebrow_consecutive_frames` frames the same way as
   blink.
+- Thumbs up/down: `thumbs_up` / `thumbs_down` events, **bound to scroll by
+  default**. Recognized via MediaPipe's canned hand Gesture Recognizer
+  (needs `models/gesture_recognizer.task`; no custom training), requiring
+  `Config.gestures.hand_gesture_min_score` confidence (live-tested around
+  0.75-0.77 for a genuine thumbs up). Like head-tilt, this is
+  level-triggered — holding the gesture scrolls continuously. Chosen as
+  the default over head-tilt/gaze-edge specifically because holding up a
+  thumb is a deliberate action essentially impossible to trigger by
+  accident, live-tested to stay silent during ~11s of ordinary gaze-only
+  use before firing cleanly on the actual gesture. Running MediaPipe's
+  hand pipeline every frame alongside the face pipeline dropped the
+  control loop from ~29fps to ~5fps in testing, so it only runs every
+  `Config.gestures.hand_gesture_frame_interval` frames (default 8) — a
+  held gesture doesn't need per-frame precision.
 - Head tilt: `head_tilt_up` / `head_tilt_down` events, True every frame
   head pitch exceeds `Config.gestures.head_tilt_pitch_threshold` in either
   direction (not debounced, so the bound action fires every frame —
@@ -171,10 +188,16 @@ exempt, so it isn't interrupted by this and doesn't trigger it either.
   down → `head_tilt_down`, chin up → `head_tilt_up`), but **not in the
   default bindings** — the threshold compares raw pitch, not pitch
   relative to your resting position, so it can fire continuously at rest
-  depending on your camera angle/height; see Limitations. Try
-  `"head_tilt_up": "scroll_up", "head_tilt_down": "scroll_down"` in your
-  config and check it isn't firing while you sit normally before relying
-  on it.
+  depending on your camera angle/height; see Limitations.
+- Gaze-edge: `gaze_scroll_up` / `gaze_scroll_down` events, True every
+  frame the calibrated cursor position predicts within
+  `Config.gestures.gaze_scroll_margin_fraction` (default 10%) of the
+  top/bottom screen edge. Doesn't depend on head pose, but **not in the
+  default bindings** either — live-tested and found to fire for several
+  continuous seconds during what was meant to be ordinary use (unclear
+  whether the user was genuinely looking near the edge, e.g. at a
+  terminal/IDE, or the calibration just wasn't accurate enough there);
+  superseded by thumbs up/down as the default for this reason.
 
 ## Safety
 
@@ -209,23 +232,26 @@ model files are excluded from version control (see `.gitignore`).
 
 ## Limitations
 
-- `--control` accuracy has real, live-confirmed problems beyond the
-  numerical fix above:
-  - Absolute head pitch drifts substantially with sitting position and
-    distance from the camera — the same setup read roughly -6° during one
-    calibration and -25° a few minutes later with no deliberate head
-    movement. Since head pose is a calibration input, this drift alone
-    can push predicted cursor position far off — live-tested predictions
-    landed 1.5-3x outside actual screen dimensions after such a drift.
-  - This is the same root cause as head-tilt scrolling's absolute
-    (not resting-position-relative) threshold below; both would likely
-    be fixed together by baselining head pose against a per-session
-    neutral reading rather than using it absolutely.
-  - Separately, a calibration session where gaze and head pose barely
-    vary (see Calibration) still calibrates poorly even with bounded,
-    non-exploding coefficients — truncated least squares prevents the
-    catastrophic failure mode but can't manufacture accuracy from data
-    that didn't vary enough to support it.
+- `--control` was live-tested end to end and worked well enough to be
+  usable (subjective positive feedback) once calibrated with real gaze
+  and head variation across all 9 points — a first, hastier calibration
+  attempt (barely any horizontal gaze/pitch variation) predicted cursor
+  positions 1.5-3x outside actual screen dimensions, confirming
+  calibration quality matters a lot; a redo with deliberate variation
+  fixed it. Absolute head pitch also drifts substantially with sitting
+  position and distance from the camera (the same setup read roughly -6°
+  during one calibration and -25° minutes later with no deliberate head
+  movement) — recalibrating close in time to when you use `--control`,
+  in the same position, avoids this for now; a permanent fix (baselining
+  head pose against a per-session neutral reading) is still on the
+  Roadmap and would also fix head-tilt scrolling below.
+- Cursor jitter feedback led to two fixes: `pyautogui.PAUSE` (0.1s added
+  after every pyautogui call) was silently capping the whole control
+  loop at ~10fps regardless of anything else, since `move_to()` runs
+  every frame — set to 0 in `MouseController`, recovering the full
+  ~29fps face-detection rate live-tested elsewhere. Smoothing itself
+  (`--smoothing-alpha`) is separately still untuned against live gaze
+  control.
 - Head-tilt scrolling's threshold is an absolute pitch value, not
   relative to the user's resting head position — live-tested and found
   to sit continuously past the default 15° threshold for at least one
@@ -234,9 +260,6 @@ model files are excluded from version control (see `.gitignore`).
   default bindings. A per-session neutral-baseline offset (subtract the
   first few frames' pitch before comparing to the threshold) would fix
   this but isn't implemented yet.
-- Cursor smoothing's default (`Config.smoothing.alpha` = 0.35) is untuned
-  against live gaze control; override it per-run with `--smoothing-alpha`
-  (see Usage) to find what feels right.
 - Blink/eyebrow-raise thresholds and the click cooldown (`Config.gestures`)
   are live-tested at rest only (see Calibration for the head-pose testing
   session) — brow-raise separation looked clean (near 0 at rest, 0.65+
@@ -259,11 +282,12 @@ model files are excluded from version control (see `.gitignore`).
 
 - Neutral-baseline offset for head pose (subtract a per-session resting
   reading before using pitch/yaw), needed for both head-tilt scrolling
-  and to stop head-pose drift from throwing off gaze calibration — see
-  Limitations for the live-confirmed evidence for both
-- Redo `--control` accuracy assessment with a calibration session that
-  deliberately varies gaze and head pose across the full range, once the
-  above is in place
+  and to stop head-pose drift from throwing off gaze calibration if you
+  don't recalibrate right before using `--control` — see Limitations
+- Investigate improving raw horizontal gaze sensitivity
+  (`eye_mouse.vision.gaze`) — a good calibration currently leans heavily
+  on head yaw for horizontal accuracy since gaze_x itself showed very
+  little live-tested variation even with deliberate eye movement
 - Show calibration dots across every monitor, not just the primary one
 - macOS/Linux virtual-desktop bounds detection (currently Windows-only)
 

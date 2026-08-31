@@ -16,6 +16,10 @@ MODELS = {
         "https://storage.googleapis.com/mediapipe-models/"
         "face_landmarker/face_landmarker/float16/1/face_landmarker.task"
     ),
+    "gesture_recognizer.task": (
+        "https://storage.googleapis.com/mediapipe-models/"
+        "gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task"
+    ),
 }
 
 
