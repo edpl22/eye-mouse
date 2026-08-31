@@ -15,6 +15,7 @@ dependencies = [
     "mediapipe>=0.10",
     "pyautogui>=0.9.54",
     "numpy>=1.26",
+    "scipy>=1.11",
 ]
 
 [project.optional-dependencies]

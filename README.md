@@ -14,11 +14,14 @@ a regular webcam.
 - Gaze-controlled cursor movement, using the calibrated mapping with
   exponential smoothing.
 - Head pose (yaw/pitch/roll) estimation from MediaPipe's facial
-  transformation matrix.
+  transformation matrix, with axis assignment and sign conventions
+  validated live against real head motion (see Calibration).
 - Configurable gesture-driven clicks: blinking both eyes and raising your
   eyebrows are bound to left/right click by default during gaze control.
 - Head-tilt scrolling, built but **opt-in** (not in the default bindings)
-  until its pitch sign convention is validated live — see Limitations.
+  — its direction is now confirmed, but the threshold is absolute rather
+  than relative to your resting head position, so it can misfire at rest
+  depending on your camera setup; see Limitations.
 - Multi-monitor cursor movement: clamped to the full virtual desktop
   (every connected monitor, via Windows' `GetSystemMetrics`) rather than
   just the primary display.
@@ -95,6 +98,15 @@ head movement while you look at each dot gives it something to learn
 from; holding your head rigidly still calibrates gaze only, same as
 before.
 
+Head pose's own axis assignment and sign conventions
+(`eye_mouse.vision.head_pose`) were determined by recording real nod and
+head-turn motion and testing which of the 12 possible Euler angle
+conventions actually separated them cleanly — a first hand-rolled
+decomposition had pitch and roll mixed together, confirmed live before
+being fixed. Confirmed: pitch is positive when the chin is down, negative
+when up; yaw is positive turning to the person's own left, negative to
+their right.
+
 If multiple people share this machine, give each person their own
 calibration profile:
 
@@ -153,12 +165,16 @@ exempt, so it isn't interrupted by this and doesn't trigger it either.
   `Config.gestures.eyebrow_consecutive_frames` frames the same way as
   blink.
 - Head tilt: `head_tilt_up` / `head_tilt_down` events, True every frame
-  head pitch exceeds `Config.gestures.head_tilt_pitch_threshold` (not
-  debounced, so the bound action fires every frame — continuous scrolling
-  while tilted). **Not in the default bindings** — add e.g.
-  `"head_tilt_up": "scroll_up"` to your config yourself once you've
-  confirmed, live, which tilt direction is positive for you (see
-  Limitations).
+  head pitch exceeds `Config.gestures.head_tilt_pitch_threshold` in either
+  direction (not debounced, so the bound action fires every frame —
+  continuous scrolling while tilted). Direction is confirmed (chin
+  down → `head_tilt_down`, chin up → `head_tilt_up`), but **not in the
+  default bindings** — the threshold compares raw pitch, not pitch
+  relative to your resting position, so it can fire continuously at rest
+  depending on your camera angle/height; see Limitations. Try
+  `"head_tilt_up": "scroll_up", "head_tilt_down": "scroll_down"` in your
+  config and check it isn't firing while you sit normally before relying
+  on it.
 
 ## Safety
 
@@ -194,22 +210,30 @@ model files are excluded from version control (see `.gitignore`).
 ## Limitations
 
 - Head-pose gaze compensation is only as good as the head-pose variation
-  present during calibration (see Calibration) — it's not been validated
-  live end-to-end, and a calibration done with a rigidly still head won't
-  compensate for movement during control. Head pose's own axis sign
-  conventions (e.g. whether positive yaw is a left or right turn) also
-  haven't been validated live, though the compensation regression doesn't
-  actually depend on knowing that — it fits whatever relationship the
-  calibration data shows, sign included.
+  present during calibration (see Calibration) — a calibration done with
+  a rigidly still head won't compensate for movement during control.
+  Head pose's own axis assignment and sign conventions have now been
+  validated live (see Calibration), so the compensation should behave
+  correctly; overall accuracy of the full `--control` pipeline still
+  hasn't been assessed end to end.
+- Head-tilt scrolling's threshold is an absolute pitch value, not
+  relative to the user's resting head position — live-tested and found
+  to sit continuously past the default 15° threshold for at least one
+  camera setup/sitting position, meaning it can misfire (or never fire
+  correctly) depending on your own setup. This is why it's not in the
+  default bindings. A per-session neutral-baseline offset (subtract the
+  first few frames' pitch before comparing to the threshold) would fix
+  this but isn't implemented yet.
 - Cursor smoothing's default (`Config.smoothing.alpha` = 0.35) is untuned
   against live gaze control; override it per-run with `--smoothing-alpha`
   (see Usage) to find what feels right.
 - Blink/eyebrow-raise thresholds and the click cooldown (`Config.gestures`)
-  are untuned against a live face — the logic is unit-tested, but the
-  actual blendshape score behavior for a real blink or brow raise, and
-  whether 0.15s is the right cooldown window, haven't been observed yet.
-  A cooldown that's too long could delay or drop a legitimate quick
-  second click.
+  are live-tested at rest only (see Calibration for the head-pose testing
+  session) — brow-raise separation looked clean (near 0 at rest, 0.65+
+  when raised), blink less so (rest sometimes reached 0.4-0.5, close to
+  the 0.5 threshold), and the 0.15s cooldown window hasn't been evaluated
+  against real double-clicking. A cooldown that's too long could delay or
+  drop a legitimate quick second click.
 - On-screen calibration only shows its dots on the primary monitor — the
   fitted mapping still lets the cursor reach a secondary monitor during
   `--control` (nothing clamps it out), but that region is extrapolated
@@ -223,8 +247,10 @@ model files are excluded from version control (see `.gitignore`).
 
 ## Roadmap
 
-- Validate head-pose compensation and head-tilt scroll direction live,
-  and enable head-tilt scrolling by default once confirmed
+- Neutral-baseline offset for head-tilt scrolling (subtract resting
+  pitch before comparing to the threshold), then enable it by default
+- Assess full `--control` gaze accuracy end to end with a real
+  calibration and head-pose compensation in play
 - Show calibration dots across every monitor, not just the primary one
 - macOS/Linux virtual-desktop bounds detection (currently Windows-only)
 

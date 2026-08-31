@@ -30,10 +30,13 @@ class GestureConfig:
     blink_consecutive_frames: int = 2
     eyebrow_raise_threshold: float = 0.35
     eyebrow_consecutive_frames: int = 3
-    # Head pitch (degrees) past which head_tilt_up/down events fire. Head
-    # pose's pitch sign convention is not yet validated against a live
-    # face, so head_tilt_* isn't in the default bindings below — add it
-    # yourself once you've confirmed which direction is positive for you.
+    # Head pitch (degrees) past which head_tilt_up/down events fire. This is
+    # an absolute threshold against raw pitch, not relative to the user's
+    # resting head position — live-tested and found to misfire continuously
+    # for a resting pitch that happens to sit past the threshold (camera
+    # angle/height dependent), so head_tilt_* isn't in the default bindings
+    # below yet. Needs a per-session neutral-baseline offset before it's
+    # reliable enough to enable by default; see README Roadmap.
     head_tilt_pitch_threshold: float = 15.0
     # Minimum time between two click actions firing, even from different
     # gestures — a blink and a correlated eyebrow raise landing on adjacent
